@@ -187,6 +187,25 @@ function getRankName(rank: number) {
     return ranks[rank] || 'Member'
 }
 
+// Groups by the rank the guild gives in game (Forever), instead of the roles
+// assigned on the website. Characters without a rank are no longer in the
+// in-game roster and are left out.
+export function getGuildRosterByGuildRank(
+    members: (Character & { updated_at: string })[],
+    rankOf: (member: Character) => number | undefined,
+    rankName: (rank: number) => string,
+    minLevel: number,
+) {
+    return members.flatMap((member) => {
+        const rank = rankOf(member)
+        if (rank === undefined || member.level < minLevel) return []
+        return [{
+            ...rosterMapper({ ...member, guild: { ...member.guild, rank } }),
+            rankName: rankName(rank),
+        }]
+    })
+}
+
 function rosterMapper(member: Character) {
     const { name, realm, id, level, playable_class } = member
     const { name: className, icon } = getPlayerClassById(playable_class.name)

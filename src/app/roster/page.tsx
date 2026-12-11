@@ -1,6 +1,6 @@
 import { ScrollShadow } from '@/components/scroll-shadow';
 import { PageEvent } from '@/hooks/usePageEvent';
-import { type Character, getGuildRosterFromGuildInfo } from "@/lib/fetchGuildInfo";
+import { type Character, getGuildRosterByGuildRank, getGuildRosterFromGuildInfo } from "@/lib/fetchGuildInfo";
 import { CURRENT_MAX_LEVEL, GUILD_NAME, GUILD_REALM_NAME } from '@/util/constants';
 import createServerSession from '@/util/supabase/createServerSession';
 import { type SupabaseClient } from "@supabase/supabase-js";
@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import { createAPIService } from "@/lib/api";
 import { CharacterViewOptions } from "@/app/roster/[realm]/[name]/components/CharacterViewOptions";
 import { createRosterMemberRoute } from '@/util/create-roster-member-route';
-import { rosterMinLevel } from '@/util/realm-game-version';
+import { foreverGuildRankName, rosterMinLevel } from '@/util/realm-game-version';
 import { isForeverRealm } from '@/util/character-name';
 
 export const dynamic = 'force-dynamic'
@@ -103,9 +103,14 @@ async function getInitialData(supabase: SupabaseClient, realm: string) {
         console.error(error)
         return {
             roster: [],
-            realms: []
+            realms: [],
+            guildRankById: new Map<number, number>()
         }
     }
+
+    const guildRankById = new Map<number, number>(
+        roster.flatMap(r => r.guildRank ? [[r.id, r.guildRank.id] as [number, number]] : [])
+    )
 
     const toAdd = roster.filter(r => !data.find(d => d.character.id === r.id)).map(r => ({
         character: r,
@@ -116,7 +121,8 @@ async function getInitialData(supabase: SupabaseClient, realm: string) {
         roster: ([...data, ...toAdd] as { updated_at: string, character: Character }[]).filter(({ character }) =>
             realms.some(realm => realm.slug === character.realm?.slug)
         ).filter(({ character }) => character.realm?.slug === realm),
-        realms
+        realms,
+        guildRankById
     }
 }
 
@@ -128,13 +134,14 @@ export default async function Page({
 
     const query = await searchParams
     if (!query.realm) {
-        redirect('/roster?realm=spineshatter');
+        redirect('/roster?realm=forever');
     }
 
     const { getSupabase } = await createServerSession();
     const supabase = await getSupabase();
     const realm = query.realm as string;
-    const { roster, realms } = await getInitialData(supabase, realm);
+    const { roster, realms, guildRankById } = await getInitialData(supabase, realm);
+    const byGuildRank = isForeverRealm(realm);
 
     const { data: roles, error: errorRoles } = await supabase.from('ev_member_role').select('member_id, role')
         .overrideTypes<{ member_id: number, role: string }[]>()
@@ -147,7 +154,7 @@ export default async function Page({
     }
 
 
-    const guildRoster = getGuildRosterFromGuildInfo(roster.map(({ character, updated_at }) => ({
+    const latestCharacters = roster.map(({ character, updated_at }) => ({
         ...character,
         updated_at
     })).reduce((acc, character) => {
@@ -160,7 +167,11 @@ export default async function Page({
             return acc.map((c) => c.name === character.name && c.realm.slug === character.realm.slug ? character : c)
         }
         return acc
-    }, [] as (Character & { updated_at: string })[]), roles, rosterMinLevel(realm))
+    }, [] as (Character & { updated_at: string })[])
+
+    const guildRoster = byGuildRank
+        ? getGuildRosterByGuildRank(latestCharacters, (c) => guildRankById.get(c.id), foreverGuildRankName, rosterMinLevel(realm))
+        : getGuildRosterFromGuildInfo(latestCharacters, roles, rosterMinLevel(realm))
 
     const groupByRank = guildRoster.reduce((acc, member) => {
         if (!acc[member.rankName]) {
@@ -168,9 +179,11 @@ export default async function Page({
         }
         acc[member.rankName].push(member)
         return acc
-    }, {} as Record<string, (Character & { icon: string, className: string, rankName: string })[]>)
+    }, {} as Record<string, (Character & { icon: string, className: string, rankName: string, rank: number })[]>)
 
-    const rosterView = Object.entries(groupByRank).sort(([rankA], [rankB]) => RANKS[rankA as keyof typeof RANKS] - RANKS[rankB as keyof typeof RANKS]).map(([rankName, members]) => {
+    const rosterView = Object.entries(groupByRank).sort(([rankA, membersA], [rankB, membersB]) => byGuildRank
+        ? membersA[0].rank - membersB[0].rank
+        : RANKS[rankA as keyof typeof RANKS] - RANKS[rankB as keyof typeof RANKS]).map(([rankName, members]) => {
         return <div key={rankName} className="flex flex-col w-full items-center">
             <h1 className="text-gold text-2xl font-bold">{rankName}</h1>
             <div className="flex flex-wrap gap-4 w-full justify-center items-center">

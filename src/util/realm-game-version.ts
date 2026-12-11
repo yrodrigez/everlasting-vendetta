@@ -10,6 +10,12 @@ export const isClassicEraRealm = (realmSlug?: string | null): boolean =>
 export const rosterMinLevel = (realmSlug?: string | null): number =>
     (realmSlug ?? '').trim().toLowerCase() === 'forever' ? 40 : 58
 
+// In-game rank names of the Forever guild, by Blizzard rank number.
+const FOREVER_GUILD_RANK_NAMES = ['Guild master', 'Raid Lead', 'Officer', 'Veteran', 'Member', 'Alter', 'Iniciado']
+
+export const foreverGuildRankName = (rank: number): string =>
+    FOREVER_GUILD_RANK_NAMES[rank] ?? `Rank ${rank + 1}`
+
 export type WowheadDomain = 'classic' | 'classic-plus' | 'tbc' | 'wotlk'
 
 // wowhead keeps Forever's items in its "classic-plus" database (dataEnv 16),

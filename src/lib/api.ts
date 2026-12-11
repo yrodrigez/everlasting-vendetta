@@ -2,6 +2,12 @@ import axios, { type AxiosInstance } from 'axios';
 import { FetchCharacterOutput } from '@/hooks/api/use-fetch-character';
 import { toCharacterSlug } from '@/util/character-name';
 
+// A guild member as /wow/roster serves it: the character plus the rank the
+// guild gave it in game.
+export type GuildRosterMember = FetchCharacterOutput & {
+  guildRank?: { id: number; name: string; isAlt: boolean };
+};
+
 export type CharacterProfileResource = 'equipment' | 'specializations' | 'statistics';
 
 /** `realm/character-slug` segment of the API's character routes. */
@@ -306,7 +312,7 @@ export interface APIServicePort {
     getItem: (itemId: number, options?: { force?: boolean }) => Promise<ItemOutput>;
     gearScore: (characters: { name: string; realm: string }[], force?: boolean) => Promise<GearScoreOutput>;
     getCharacter: (realmSlug: string, characterName: string) => Promise<FetchCharacterOutput>;
-    getGuildRoster: () => Promise<FetchCharacterOutput[]>;
+    getGuildRoster: () => Promise<GuildRosterMember[]>;
     getCharacterProfileResource: (realmSlug: string, characterName: string, resource: CharacterProfileResource) => Promise<any>;
     getCharacterEquipment: (realmSlug: string, characterName: string) => Promise<{
       characterName: string;
@@ -433,7 +439,7 @@ export const createAPIService = (_api: AxiosInstance = api): APIServicePort => {
     getGuildRoster: async () => {
       try {
         const { data } = await _api.get(`/wow/roster`);
-        return data.roster as FetchCharacterOutput[];
+        return data.roster as GuildRosterMember[];
       } catch (error) {
         console.error('Error fetching guild roster:', error);
         throw error;
