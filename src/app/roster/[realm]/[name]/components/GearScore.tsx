@@ -16,7 +16,9 @@ export default function GearScore({ character, isGuildMember, realm }: { charact
                     'Authorization': `Bearer ${process.env.NEXT_PUBLIC_EV_ANON_TOKEN}`
                 }
             })
-            const { data: [{ score: gs, color, isFullEnchanted }] = [] } = await response.json()
+            // Empty `data` when the API cannot fetch the character's equipment.
+            const { data } = await response.json() as { data?: { score?: number, color?: string, isFullEnchanted?: boolean }[] }
+            const { score: gs, color, isFullEnchanted } = data?.[0] ?? {}
             return { gs, color, isFullEnchanted }
         },
         enabled: !!character,

@@ -44,8 +44,15 @@ async function getCharacterGearScore(characterName: string | undefined, realmSlu
         return 99999
     }
 
-    const { data: [{ score: gs }] = [] } = await response.json()
-    return gs as number
+    // The API answers 200 with an empty `data` when it cannot fetch the
+    // character's equipment (e.g. the character does not exist on this realm).
+    const { data } = await response.json() as { data?: { score?: number }[] }
+    const gs = data?.[0]?.score
+    if (typeof gs !== 'number') {
+        console.warn(`No gear score for ${characterName} on ${realmSlug}`)
+        return 99999
+    }
+    return gs
 }
 
 export default async function ({ params }: { params: Promise<{ id: string }> }) {
