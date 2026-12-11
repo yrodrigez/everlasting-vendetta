@@ -6,7 +6,8 @@ export default function VxHomeButton() {
     const path = usePathname();
     const vxBlur = '/vx/ev-vx-off.webp';
     const vxHover = '/vx/ev-vx-on.webp';
-    const className = "px-2 py-1 flex flex-col items-center rounded hover:cursor-pointer hover:bg-white hover:bg-opacity-20 backdrop-filter backdrop-blur-md min-w-16 max-w-16 transition-all duration-300 ease-in-out";
+    // Desktop only (lg and up); hidden with CSS so it does not flash while the screen size is measured.
+    const className = "px-2 py-1 hidden lg:flex flex-col items-center rounded hover:cursor-pointer hover:bg-white hover:bg-opacity-20 backdrop-filter backdrop-blur-md min-w-16 max-w-16 transition-all duration-300 ease-in-out";
 
     return (
         <Link
@@ -18,7 +19,7 @@ export default function VxHomeButton() {
                     width="36"
                     height="36"
                     alt="VX" src={vxBlur}
-                    className={ `transition-all duration-300 ease-in-out rounded-full w-9 h-9 min-h-9 max-h-9 min-w-9 max-w-9 ${path.startsWith("/vx") ? "opacity-0" : "opacity-100"}` }
+                    className={`transition-all duration-300 ease-in-out rounded-full w-9 h-9 min-h-9 max-h-9 min-w-9 max-w-9 ${path.startsWith("/vx") ? "opacity-0" : "opacity-100"}`}
                 />
                 <img
                     width="36"
