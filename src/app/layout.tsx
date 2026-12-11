@@ -1,6 +1,10 @@
 import Providers from "@/app/providers";
+import GoogleTagManager from "@/components/google/google-tag-manager";
+import { HeaderMenuButtonOnOff } from "@/components/header-button-on-off";
 import { HeaderMenuButton } from "@/components/HeaderMenuButton";
 import ResizeManager from "@/components/ResizeManager";
+import VxHomeButton from "@/components/vx-exchange/vx-home-button";
+import { GUILD_REALM_NAME } from "@/util/constants";
 import createServerSession from "@/util/supabase/createServerSession";
 import { config } from '@fortawesome/fontawesome-svg-core';
 import '@fortawesome/fontawesome-svg-core/styles.css';
@@ -8,13 +12,9 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import Script from 'next/script';
 import React from "react";
-import { Toaster } from "sonner";
+import { Toaster } from "sileo";
 import { SessionHandler } from "../components/SessionHandler";
 import "./globals.css";
-import { GUILD_REALM_NAME } from "@/util/constants";
-import GoogleTagManager from "@/components/google/google-tag-manager";
-import VxHomeButton from "@/components/vx-exchange/vx-home-button";
-import { HeaderMenuButtonOnOff } from "@/components/header-button-on-off";
 
 config.autoAddCss = false;
 const inter = Inter({ subsets: ["latin"] });
@@ -98,7 +98,7 @@ export default async function RootLayout({
                     <div className="absolute right-2 bottom-12 md:top-2.5 md:bottom-full">
                         <SessionHandler session={session} />
                     </div>
-                    <Toaster richColors position="top-center" />
+                    <Toaster position="top-center" />
                 </Providers>
                 <Script
                     id="organization-schema"

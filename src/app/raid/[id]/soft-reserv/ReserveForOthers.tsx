@@ -20,7 +20,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/toast";
 
 
 export function ReserveForOthers({ resetId, realmSlug }: { resetId: string, realmSlug: string }) {

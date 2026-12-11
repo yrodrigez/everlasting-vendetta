@@ -11,6 +11,8 @@ import { AuthProvider } from "@/context/AuthContext";
 import { SupabaseProvider } from "@/context/SupabaseContext";
 import { useCharacterStore } from "../components/characterStore";
 import { useRouter } from "next/navigation";
+import { ToastProvider } from '@heroui/react';
+
 
 
 function Providers({ children }: { children: ReactNode, didSsrRefresh?: boolean, ssrRefreshedAt?: number }) {
@@ -38,6 +40,7 @@ function Providers({ children }: { children: ReactNode, didSsrRefresh?: boolean,
                                     <HeroUIProvider style={{ height: "100%" }}>
                                         <ApiHealthBanner />
                                         {children}
+                                        <ToastProvider placement="bottom-center" />
                                     </HeroUIProvider>
                                 </NextThemesProvider>
                             </AchievementsProvider>

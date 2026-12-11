@@ -9,6 +9,7 @@ const config: Config = {
         "./node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}",
     ],
     safelist: [
+        '!w-[600px]',
         'top-0',
         'top-1.5',
         'top-1',

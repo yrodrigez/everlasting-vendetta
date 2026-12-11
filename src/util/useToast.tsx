@@ -1,102 +1,97 @@
-import {toast} from "sonner"
-import React, {ReactNode} from "react"
+import { ReactNode } from "react"
+import { sileo as toast } from "sileo"
+import { withOwnId } from "@/components/toast"
 
 type ToastOptions =
     | string
     | ReactNode
     | {
-    message: string | ReactNode
-    position?: "top-left" | "top-right" | "bottom-left" | "bottom-right" | "top-center" | "bottom-center"
-    duration?: number
-    icon?: ReactNode
-}
+        message: string | ReactNode
+        position?: "top-left" | "top-right" | "bottom-left" | "bottom-right" | "top-center" | "bottom-center"
+        duration?: number
+        icon?: ReactNode
+    }
+
+
 
 export default function useToast() {
     const defaultPlacement = "bottom-right"
     const defaultDuration = 5000
 
     const toastDefault = (options: ToastOptions) => {
-        const {message, position, duration, icon} = normalizeOptions(
+        const { message, position, duration, icon } = normalizeOptions(
             options,
             defaultPlacement,
             defaultDuration
         )
-        toast.custom(
-            () => (
+        toast.show(withOwnId({ 
+            description: (
                 <ToastContainer
                     className="bg-wood border border-wood-100">
                     {typeof message === 'string' ? <span>{message}</span> : message}
                 </ToastContainer>
-            )
-            , {
-                position,
-                duration,
-                icon: icon || null,
-            }
-        )
+            ),
+            position,
+            duration,
+            icon: icon || null,
+        }))
     }
 
     const epic = (options: ToastOptions) => {
 
-        const {message, position, duration, icon} = normalizeOptions(
+        const { message, position, duration, icon } = normalizeOptions(
             options,
             defaultPlacement,
             defaultDuration
         )
 
-        toast.custom(
-            () => (
+        toast.show(withOwnId({
+            description: (
                 <ToastContainer
                     className="bg-wood border border-gold glow-animation">
                     {typeof message === 'string' ? <span>{message}</span> : message}
                 </ToastContainer>
-            ), {
-                position,
-                duration,
-                icon: icon || null,
-                dismissible: true,
-            }
-        )
+            ),
+            position,
+            duration,
+            icon: icon || null,
+        }))
     }
 
     const success = (options: ToastOptions) => {
-        const {message, position, duration, icon} = normalizeOptions(
+        const { message, position, duration, icon } = normalizeOptions(
             options,
             defaultPlacement,
             defaultDuration
         )
-        toast.custom(
-            () => (
+        toast.show(withOwnId({
+            description: (
                 <ToastContainer className="bg-moss border border-moss">
                     {(typeof message === 'string' ? <span>{message}</span> : message)}
                 </ToastContainer>
-            )
-            , {
-                position,
-                duration,
-                icon: icon || null,
-            }
-        )
+            ),
+            position,
+            duration,
+            icon: icon || null,
+        }))
     }
 
     const error = (options: ToastOptions) => {
-        const {message, position, duration, icon} = normalizeOptions(
+        const { message, position, duration, icon } = normalizeOptions(
             options,
             defaultPlacement,
             defaultDuration
         )
-        toast.custom(
-            () => (
+        toast.error(withOwnId({
+            description: (
                 <ToastContainer className="bg-red-500 border border-red-400">
                     {(typeof message === 'string' ? <span>{message}</span> : message)}
                 </ToastContainer>
-            )
-            , {
-                position,
-                duration,
-                icon: icon || null,
-            }
-        )
+            ),
+            position,
+            duration,
+            icon: icon || null,
+        }))
     }
 
     return {
@@ -107,7 +102,7 @@ export default function useToast() {
     }
 }
 
-function ToastContainer({children, className}: { children: ReactNode, className: string }) {
+function ToastContainer({ children, className }: { children: ReactNode, className: string }) {
     return (
         <div className={'flex gap-2 items-center justify-between p-4 rounded text-default w-full h-full ' + className}>
             {children}

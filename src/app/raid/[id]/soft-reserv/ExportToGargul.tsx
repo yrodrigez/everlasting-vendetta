@@ -3,11 +3,12 @@ import { faFileExport } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Character, RaidItem } from "@/app/raid/[id]/soft-reserv/types";
 import pako from "pako";
-import { toast } from "sonner";
+
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { RAID_STATUS } from "@/app/raid/components/utils";
 import { useSupabase } from "@/context/SupabaseContext";
+import { toast } from "@/components/toast";
 
 function generateID(length: number) {
     let result = '';

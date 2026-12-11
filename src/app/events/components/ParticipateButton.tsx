@@ -2,11 +2,12 @@
 
 import { Button } from "@/components/Button";
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+
 import { useRouter } from "next/navigation";
 import { useShallow } from "zustand/react/shallow";
 import { useCharacterStore } from "@/components/characterStore";
 import { useSupabase, safeChannel } from "@/context/SupabaseContext";
+import { toast } from "@/components/toast";
 
 export default function ParticipateButton({ sound, children, eventId }: {
     sound: string,
@@ -29,7 +30,10 @@ export default function ParticipateButton({ sound, children, eventId }: {
         }).then(({ error }: { error?: any }) => {
             if (error) {
                 console.error(error);
-                toast.error('Failed to participate in event');
+                toast.error({
+                    title: 'Error',
+                    description: 'Failed to participate in event'
+                });
             } else {
                 const audio = new Audio(sound);
                 audio.load();

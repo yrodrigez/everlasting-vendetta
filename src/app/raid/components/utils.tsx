@@ -1,6 +1,4 @@
-import { toast } from "sonner";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
+import { toast } from "@/components/toast";
 
 export const RAID_STATUS = {
     CONFIRMED: 'confirmed',
@@ -20,7 +18,7 @@ export async function assistRaid(raidId: string, selectedCharacter: any, selecte
         body: JSON.stringify({
             id: raidId,
             currentCharacter: selectedCharacter,
-            details: {                
+            details: {
                 role: selectedRole,
                 className: selectedCharacter?.playable_class?.name?.toLowerCase(),
                 status: status
@@ -30,19 +28,9 @@ export async function assistRaid(raidId: string, selectedCharacter: any, selecte
 
     if (!response.ok) {
         const error = await response.json()
-
-        toast.custom(() => (
-            <div className="flex items-center bg-red-500 text-white p-4
-            rounded-lg shadow-lg border border-red-600 shadow-red-500
-            ">
-                <div className="flex-shrink-0">
-                    <FontAwesomeIcon icon={faTriangleExclamation} />
-                </div>
-                <div className="ml-3">
-                    <p className="text-sm font-medium ">{`Failed to confirm raid: ${error.error}`}</p>
-                </div>
-            </div>
-        ), {
+        toast.error({
+            title: 'Failed to confirm raid',
+            description: error?.error || 'An error occurred while confirming the raid',
             duration: 5000,
             position: 'top-center'
         })

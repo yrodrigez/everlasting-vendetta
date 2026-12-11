@@ -20,7 +20,7 @@ import {
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from "@heroui/react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/components/toast";
 
 const KEYS = {
     NEXT: 'next',
@@ -99,24 +99,16 @@ export function RaidOptions({
                             0,
                             url.indexOf('-')
                         )).then(() => {
-                            toast.custom(() => (
-                                <div
-                                    className="flex gap-2 items-center justify-center bg-wood border border-wood-100 p-4 rounded-lg text-default shadow-wood-100 shadow-lg">
-                                    <FontAwesomeIcon icon={faCircleInfo} />
-                                    <span>Link copied to clipboard</span>
-                                </div>
-                            ), {
+                            toast.info({
+                                icon: <FontAwesomeIcon icon={faCircleInfo} />,
+                                description: "Link copied to clipboard",
                                 duration: 3000,
                                 position: 'bottom-right'
                             })
                         }).catch(() => {
-                            toast.custom(() => (
-                                <div
-                                    className="flex gap-2 items-center justify-center bg-red-600 border border-bg-red-500 p-4 rounded-lg text-default shadow-wood-100 shadow-lg">
-                                    <FontAwesomeIcon icon={faTriangleExclamation} />
-                                    <span>An error occurred while copying the link to the clipboard!</span>
-                                </div>
-                            ), {
+                            toast.error({
+                                icon: <FontAwesomeIcon icon={faTriangleExclamation} />,
+                                description: "Could not copy link to clipboard",
                                 duration: 3000,
                                 position: 'bottom-right'
                             })

@@ -4,7 +4,6 @@ import { useAuth } from "@/context/AuthContext";
 import { createAPIService, type CreatePredictionMarketInput } from "@/lib/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMessageBox } from "@/util/msgBox";
 import { CreateMarketForm } from "./create-market-form";
@@ -14,6 +13,7 @@ import { TopBar } from "./top-bar";
 import { useVxRealtime } from "./use-vx-realtime";
 import type { MarketFilter } from "./vx-exchange.types";
 import { filterMarkets, getErrorMessage, isMarketBettable, sortMarkets } from "./vx-exchange.utils";
+import { toast } from "@/components/toast";
 
 type VxExchangeProps = {
     isGuildMaster: boolean;
@@ -60,7 +60,7 @@ export default function VxExchange({ isGuildMaster, headingClassName }: VxExchan
         () => filterMarkets(sortMarkets(markets), marketFilter, betsQuery.data, isGuildMaster),
         [markets, marketFilter, betsQuery.data, isGuildMaster],
     );
-    
+
     useVxRealtime(canFetch, visibleMarkets.map((market) => market.id));
     const openedMarket = markets.find((market) => market.id === openedMarketId) ?? null;
     const openMarketCount = markets.filter(isMarketBettable).length;

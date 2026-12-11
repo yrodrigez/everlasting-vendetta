@@ -12,36 +12,47 @@ import mustache from "mustache";
 import moment from "moment";
 import { applyReducer } from "@/lib/achievements";
 import { GUILD_NAME } from '@/util/constants';
-import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { useShallow } from "zustand/shallow";
 import { useSupabase } from "@/context/SupabaseContext";
 import { useAudio } from "./use-audio";
+import { addToast } from "@heroui/react";
+
+
+
 
 export function displayAchievement(achievement: Achievement) {
     if (!achievement) return
-    toast.custom(() => (
-        <div
-            className="flex items-center gap-4 w-[600px] h-[180px] justify-between rounded-xl bg-wood border border-wood-100 p-8 glow-animation">
-            <div className="flex gap-4 items-center w-full h-full">
-                <img src={achievement.img} alt={achievement.name} width={192} height={192}
-                    className="rounded-full min-w-16 min-h-16 shadow-gold shadow-lg"
-                />
-                <div className="flex flex-col gap-1 text-default p-3 bg-dark border border-dark-100 shadow rounded-xl">
-                    <h4 className="font-bold text-large text-gold">{achievement.name}</h4>
-                    <p>{achievement.description}</p>
+    addToast({
+        description: (
+            <div
+                className="flex items-center gap-4 !w-[600px] h-[180px] justify-between rounded-xl bg-wood border border-wood-100 p-8 glow-animation">
+                <div className="flex gap-4 items-center w-full h-full">
+                    <img src={achievement.img} alt={achievement.name} width={192} height={192}
+                        className="rounded-full min-w-16 min-h-16 shadow-gold shadow-lg"
+                    />
+                    <div className="flex flex-col gap-1 text-default p-3 bg-dark border border-dark-100 shadow rounded-xl">
+                        <h4 className="font-bold text-large text-gold">{achievement.name}</h4>
+                        <p>{achievement.description}</p>
+                    </div>
+                </div>
+                <div
+                    className="flex flex-col items-center justify-center bg-ocean border border-moss-100 rounded-xl w-20 text-xs h- gap-1 text-gold p-2 h-full shadow-xl">
+                    <span className="text-3xl font-bold">{achievement.points}</span>
+                    <span>Points</span>
+                    <span>{moment(achievement.created_at).format('YY-MM-DD')}</span>
                 </div>
             </div>
-            <div
-                className="flex flex-col items-center justify-center bg-ocean border border-moss-100 rounded-xl w-20 text-xs h- gap-1 text-gold p-2 h-full shadow-xl">
-                <span className="text-3xl font-bold">{achievement.points}</span>
-                <span>Points</span>
-                <span>{moment(achievement.created_at).format('YY-MM-DD')}</span>
-            </div>
-        </div>
-    ), {
-        duration: 15000,
-        position: 'bottom-center',
+        ),
+        hideCloseButton: true,
+        size: 'lg',
+        classNames: {
+            base: 'bg-transparent border-none shadow-none !w-[600px] !h-[180px]',
+            icon: 'hidden',
+            closeButton: 'hidden',
+        },
+        timeout: 15000,
+        icon: null,
     })
 }
 

@@ -4,13 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 
 import { useAuth } from "@/context/AuthContext";
 import { useShallow } from "zustand/react/shallow";
 import { useCharacterStore } from '@/components/characterStore';
 import { useSupabase, safeChannel } from "@/context/SupabaseContext";
 import { useAudio } from '@/hooks/use-audio';
+import { toast } from "@/components/toast";
 
 
 export default function useApplicants() {
@@ -32,15 +32,16 @@ export default function useApplicants() {
                 schema: 'public',
                 table: 'ev_application',
             }, async () => {
-                toast.custom(() => (
-                    <div
-                        className="flex gap-2 items-center bg-wood border border-gold p-4 rounded-lg text-default glow-animation">
-                        <div>Someone has applied!</div>
-                        <Button as="a" href={'/apply/list'} size="sm">Review</Button>
-                    </div>
-                ), {
-                    duration: Infinity,
-                    position: 'bottom-right',
+                toast.success({
+                    title: 'New application received!',
+                    description: (
+                        <div
+                            className="flex gap-2 items-center bg-wood border border-gold p-4 rounded-lg text-default glow-animation">
+                            <div>Someone has applied!</div>
+                            <Button as="a" href={'/apply/list'} size="sm">Review</Button>
+                        </div>
+                    ),
+                    duration: null,
                 })
                 notificationSound.play().then(() => {
                     router.refresh()
@@ -86,22 +87,23 @@ export default function useApplicants() {
         const newApplicants = applicants.filter((x: any) => !shownApplicants.includes(x.id))
 
         if (newApplicants.length > 0) {
-            toast.custom(() => (
-                <div
-                    className="flex gap-2 items-center bg-wood border border-gold rounded-lg text-default glow-animation p-4">
-                    <div>
-                        {newApplicants.length} new applicant{newApplicants.length > 1 ? 's' : ''}!
+            toast.success({
+                title: 'New application received!',
+                description: (
+                    <div
+                        className="flex gap-2 items-center bg-wood border border-gold rounded-lg text-default glow-animation p-4">
+                        <div>
+                            {newApplicants.length} new applicant{newApplicants.length > 1 ? 's' : ''}!
+                        </div>
+                        <Link href={'/apply/list'}>
+                            <Button
+                                as="a"
+                                href={'/apply/list'}
+                                size="sm">Review</Button>
+                        </Link>
                     </div>
-                    <Link href={'/apply/list'}>
-                        <Button
-                            as="a"
-                            href={'/apply/list'}
-                            size="sm">Review</Button>
-                    </Link>
-                </div>
-            ), {
-                duration: Infinity,
-                position: 'bottom-right',
+                ),
+                duration: null,
             })
             localStorage.setItem('shownApplicants', JSON.stringify([...shownApplicants, ...newApplicants.map((x: any) => x.id)]))
             notificationSound.play().catch(console.error)

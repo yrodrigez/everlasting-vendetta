@@ -21,10 +21,10 @@ import { BowArrow, Cross, Heart, HeartOff, Shield, ShieldAlert, Swords } from "l
 import moment from "moment";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { useRaidItems } from "./raid-items-context";
 import { useItemDetails } from "./useItemDetails";
 import { Tooltip } from "@/components/tooltip";
+import { toast } from "@/components/toast";
 
 const WOW_CLASSES = ['warrior', 'paladin', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid'] as const;
 const WOW_SPECS = ['tank', 'healer', 'dps', 'rdps'] as const;

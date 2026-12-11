@@ -470,5 +470,12 @@ th.text-foreground-500 {
 }
 
 
+[data-sileo-viewport="true"] {
+    z-index: 9999999 !important;
+}
 
+/* sileo capitalizes every word of a title; keep the casing the title was written with. */
+[data-sileo-title] {
+    text-transform: none !important;
+}
 

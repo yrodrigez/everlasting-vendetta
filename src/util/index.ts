@@ -1,5 +1,3 @@
-import {BLIZZARD_LOGOUT_URL} from '@/util/constants';
-import {toast} from "sonner";
 
 
 /**
@@ -106,32 +104,8 @@ export function clearAllCookies() {
  * @example
  * logout()
  */
-export function logout(force: any = false) {
+export function logout() {
     sessionStorage?.clear()
     localStorage?.clear()
     clearAllCookies()
-    if (typeof force !== 'boolean') window.location.href = '/'
-
-    if (force === true) {
-        const message = `You have been logged out - since there is no logout from battle net I need to redirect you to the bnet logout page`
-        toast(message, {
-            action: {
-                label: 'Logout',
-                onClick: () => {
-                    const logoutWindow = window.open(BLIZZARD_LOGOUT_URL, '_blank',)
-                    setTimeout(() => {
-                        logoutWindow?.close()
-                        window.focus()
-                        window.location.href = '/'
-                    }, 800)
-                }
-            },
-            onDismiss: () => {
-                window.location.href = '/'
-            },
-            onAutoClose: () => {
-                window.location.href = '/'
-            }
-        })
-    }
 }

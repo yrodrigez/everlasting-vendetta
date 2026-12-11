@@ -1,9 +1,11 @@
-import {getCookie, getLoggedInUserFromAccessToken, logout} from "@/util";
-import {toast} from "sonner";
-import {BNET_COOKIE_NAME, EV_COOKIE_NAME, LOGIN_URL, LOGIN_URL_TEMPORAL} from '@/util/constants';
-import {type Character} from "@/components/characterStore";
-import {type AppRouterInstance} from "next/dist/shared/lib/app-router-context.shared-runtime";
-import {createClient as createClientComponentClient, type SupabaseClient} from "@supabase/supabase-js";
+import { getCookie, getLoggedInUserFromAccessToken, logout } from "@/util";
+import { BNET_COOKIE_NAME, EV_COOKIE_NAME, LOGIN_URL, LOGIN_URL_TEMPORAL } from '@/util/constants';
+import { type Character } from "@/components/characterStore";
+import { type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { createClient as createClientComponentClient, type SupabaseClient } from "@supabase/supabase-js";
+import { toast } from "@/components/toast";
+
+const SESSION_ERROR_TOAST_MS = 2500;
 
 export async function performTemporalLogin(selectedCharacter: Character): Promise<{ error?: string, ok: boolean }> {
 	const temporalAuthResponse = await fetch(LOGIN_URL_TEMPORAL, {
@@ -11,16 +13,16 @@ export async function performTemporalLogin(selectedCharacter: Character): Promis
 		headers: {
 			'Content-Type': 'application/json'
 		},
-		body: JSON.stringify({character: selectedCharacter})
+		body: JSON.stringify({ character: selectedCharacter })
 	});
 
 	if (!temporalAuthResponse.ok) {
-		const {error} = await temporalAuthResponse.json();
+		const { error } = await temporalAuthResponse.json();
 		console.error('Error while installing session:', error);
-		return {error: error, ok: temporalAuthResponse.ok};
+		return { error: error, ok: temporalAuthResponse.ok };
 	}
 
-	return {ok: temporalAuthResponse.ok};
+	return { ok: temporalAuthResponse.ok };
 }
 
 
@@ -65,7 +67,7 @@ class SessionManager {
 				headers: {
 					'Content-Type': 'application/json'
 				},
-				body: JSON.stringify({character: selectedCharacter, token})
+				body: JSON.stringify({ character: selectedCharacter, token })
 			});
 
 			if (response.status === 302) {
@@ -88,13 +90,17 @@ class SessionManager {
 			return await response.json();
 		} catch (e) {
 			if (retries >= maxRetries) {
-				toast.error('Failed to install session', {
-					duration: 2500,
-					onDismiss: logout,
-					onAutoClose: logout,
+				toast.error({
+					description: 'Failed to install session after multiple retries. Please log in again.',
+					duration: SESSION_ERROR_TOAST_MS,
 				});
 				console.error('Failed to install session:', e);
-				return {error: 'Failed to install session'};
+				// Leave no half-installed session behind: log out once the toast has been read.
+				setTimeout(() => {
+					logout();
+					window.location.href = '/';
+				}, SESSION_ERROR_TOAST_MS);
+				return { error: 'Failed to install session' };
 			}
 			return this.installSession(token, selectedCharacter, retries + 1);
 		}
@@ -118,14 +124,14 @@ class SessionManager {
 			const access_token = getCookie(EV_COOKIE_NAME);
 
 			if (!bnetToken && !access_token && selectedCharacter.isTemporal) {
-				const {error, ok} = await performTemporalLogin(selectedCharacter);
+				const { error, ok } = await performTemporalLogin(selectedCharacter);
 				if (!ok) {
 					console.error('Error while installing session:', error);
-					toast.error(`Failed to install session: ${error}`, {
-						duration: 2500,
-						onDismiss: clearSession,
-						onAutoClose: clearSession,
+					toast.error({
+						description: `Failed to install session: ${error}`,
+						duration: SESSION_ERROR_TOAST_MS,
 					});
+					setTimeout(clearSession, SESSION_ERROR_TOAST_MS);
 					return;
 				}
 
@@ -152,7 +158,7 @@ class SessionManager {
 			}
 
 			this.isInstallingSession = true;
-			const {access_token: newAccessToken} = await this.installSession(bnetToken, selectedCharacter);
+			const { access_token: newAccessToken } = await this.installSession(bnetToken, selectedCharacter);
 			if (newAccessToken) {
 				this.supabase = this.createSupabaseClient(newAccessToken);
 				this.session = getLoggedInUserFromAccessToken(newAccessToken);
