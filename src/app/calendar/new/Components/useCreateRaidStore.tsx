@@ -66,7 +66,7 @@ const initialState = {
     endTime: '23:30',
     days: undefined,
     loading: false,
-    realm: 'spineshatter',
+    realm: 'forever',
     setRealm: () => { },
     allowSoftReserves: true,
     setAllowSoftReserves: () => { },
