@@ -557,8 +557,8 @@ export const createAPIService = (_api: AxiosInstance = api): APIServicePort => {
       try {
         const { data } = await _api.get(`/auth/characters/selected`);
         return data;
-      } catch (error) {
-        console.error('Error fetching selected character:', error);
+      } catch (error: any) {
+        console.error('Error fetching selected character:', error.code, error.message);
         return null; // Return null if there's an error fetching the selected character
       }
     },
@@ -629,8 +629,8 @@ export const createAPIService = (_api: AxiosInstance = api): APIServicePort => {
       try {
         const { data } = await _api.get(`/discord/${discordId}/selected-character`);
         return data;
-      } catch (error) {
-        console.error('Error fetching selected character for Discord:', error);
+      } catch (error: any) {
+        console.error('Error fetching selected character for Discord:', error.code, error.message);
         throw error;
       }
     }

@@ -199,7 +199,7 @@ export default async function ({ params }: { params: Promise<{ id: string }> }) 
                                 className="relative overflow-visible"
                             >
                                 <Button
-                                    tooltip={{
+                                    tooltip={!hasLootReservations ? undefined : {
                                         content: "SR",
                                         placement: "right"
                                     }}
@@ -210,7 +210,7 @@ export default async function ({ params }: { params: Promise<{ id: string }> }) 
                                     <FontAwesomeIcon icon={faCartPlus} />
                                 </Button>
                                 {!hasLootReservations && isLoggedInUser && (
-                                    <div className="animate-attention-arrow pointer-events-none absolute left-14 top-1/2 z-50 mr-2 flex items-center gap-2 whitespace-nowrap">
+                                    <div className={`animate-attention-arrow pointer-events-none absolute left-14 top-1/2 z-50 mr-2 flex items-center gap-2 whitespace-nowrap`}>
                                         <FontAwesomeIcon
                                             icon={faArrowLeftLong}
                                             className="text-xl text-gold drop-shadow-[0_0_8px_rgba(248,113,113,0.9)]"

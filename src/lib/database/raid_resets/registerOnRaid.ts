@@ -9,7 +9,8 @@ export async function registerOnRaid(userId: string, characterId: string | numbe
 
     let wasDeclined = false
     if (details?.status !== 'declined') {
-        const { data: declinedParticipants, error } = await supabase.from('ev_raid_participant')
+        const { data: declinedParticipants, error } = await supabase
+            .from('ev_raid_participant')
             .select('member_id')
             .eq('raid_id', raidId)
             .eq('details->>status', 'declined')
@@ -20,12 +21,14 @@ export async function registerOnRaid(userId: string, characterId: string | numbe
             console.error('Error fetching declined participants', error)
             return { error, data: null }
         }
+
         if (declinedParticipants) {
             wasDeclined = true
         }
     }
 
-    const { data: existsParticipantsSameUserId, error } = await supabase.from('ev_raid_participant')
+    const { data: existsParticipantsSameUserId, error } = await supabase
+        .from('ev_raid_participant')
         .select('member_id, character:ev_member!inner(user_id)')
         .eq('raid_id', raidId)
         .neq('details->>status', 'declined')
