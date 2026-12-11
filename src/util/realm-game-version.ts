@@ -5,6 +5,11 @@ const CLASSIC_ERA_REALMS = ['living-flame', 'forever']
 export const isClassicEraRealm = (realmSlug?: string | null): boolean =>
     CLASSIC_ERA_REALMS.includes((realmSlug ?? '').trim().toLowerCase())
 
+// Lowest level shown in the guild roster. Forever is still levelling, so its
+// roster starts at 40; other realms keep the near-max-level cut.
+export const rosterMinLevel = (realmSlug?: string | null): number =>
+    (realmSlug ?? '').trim().toLowerCase() === 'forever' ? 40 : 58
+
 export type WowheadDomain = 'classic' | 'classic-plus' | 'tbc' | 'wotlk'
 
 // wowhead keeps Forever's items in its "classic-plus" database (dataEnv 16),

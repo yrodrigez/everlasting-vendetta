@@ -69,7 +69,7 @@ const rankComparator = (a: any, b: any) => {
 export function getGuildRosterFromGuildInfo(guildInfo: (Character & { updated_at: string; })[], roles: {
     member_id: number;
     role: string;
-}[] | null): (Character & {
+}[] | null, minLevel: number = 58): (Character & {
     rankName: string;
     className: string;
     icon: string;
@@ -138,7 +138,7 @@ export function getGuildRosterFromGuildInfo(guildInfo: (Character & { updated_at
     });
 
     const maxLevelMembers = (guildInfo || []).filter((member: any) => {
-        return !guildMasterIds.includes(member.id) && !vipMembersIds.includes(member.id) && !raidersIds.includes(member.id) && member.level >= 58 && !altersIds.includes(member.id) && !raidLeaderIds.includes(member.id)
+        return !guildMasterIds.includes(member.id) && !vipMembersIds.includes(member.id) && !raidersIds.includes(member.id) && member.level >= minLevel && !altersIds.includes(member.id) && !raidLeaderIds.includes(member.id)
     }).map(function (member: Character) {
         return {
             ...member,

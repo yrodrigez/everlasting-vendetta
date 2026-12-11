@@ -9,6 +9,8 @@ import { redirect } from "next/navigation";
 import { createAPIService } from "@/lib/api";
 import { CharacterViewOptions } from "@/app/roster/[realm]/[name]/components/CharacterViewOptions";
 import { createRosterMemberRoute } from '@/util/create-roster-member-route';
+import { rosterMinLevel } from '@/util/realm-game-version';
+import { isForeverRealm } from '@/util/character-name';
 
 export const dynamic = 'force-dynamic'
 
@@ -88,7 +90,7 @@ async function getInitialData(supabase: SupabaseClient, realm: string) {
     const [{ data, error }, roster, realms] = await Promise.all([
         supabase.from('ev_member')
             .select('updated_at, character')
-            .filter('character->>level', 'gte', CURRENT_MAX_LEVEL - 10)
+            .filter('character->>level', 'gte', isForeverRealm(realm) ? rosterMinLevel(realm) : CURRENT_MAX_LEVEL - 10)
             .filter('character->guild->>name', 'eq', GUILD_NAME)
             //.filter('updated_at', 'gte', moment().subtract(60, 'days').format('YYYY-MM-DD')) // Uncomment this line to filter characters updated in the last 60 days
             .order('updated_at', { ascending: false })
@@ -158,7 +160,7 @@ export default async function Page({
             return acc.map((c) => c.name === character.name && c.realm.slug === character.realm.slug ? character : c)
         }
         return acc
-    }, [] as (Character & { updated_at: string })[]), roles)
+    }, [] as (Character & { updated_at: string })[]), roles, rosterMinLevel(realm))
 
     const groupByRank = guildRoster.reduce((acc, member) => {
         if (!acc[member.rankName]) {
