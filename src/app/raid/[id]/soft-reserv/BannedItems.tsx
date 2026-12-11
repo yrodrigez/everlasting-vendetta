@@ -1,5 +1,6 @@
 'use client'
 import { getQualityColor } from "@/util";
+import { wowheadDomainForRealm } from '@/util/realm-game-version';
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faClose, faCloudArrowDown } from "@fortawesome/free-solid-svg-icons";
@@ -24,7 +25,7 @@ export function BannedItems({ reset_id, isAdmin = false, raid_id, realmSlug, res
     const { repository } = useRaidItems()
     const { isAuthenticated, user } = useAuth()
     const supabase = useSupabase()
-    const domain = realmSlug === 'living-flame' ? 'classic' : 'tbc'
+    const domain = wowheadDomainForRealm(realmSlug)
 
     const [updateLoading, setUpdateLoading] = useState(false)
     const { alert, yesNo } = useMessageBox()
