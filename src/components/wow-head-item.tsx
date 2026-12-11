@@ -1,5 +1,6 @@
 'use client'
 
+import type { WowheadDomain } from '@/util/realm-game-version'
 import { useEffect, useRef } from 'react'
 import { useWoWItem } from '@/hooks/api/use-wow-item'
 
@@ -20,7 +21,7 @@ interface WoWHeadItemProps {
     enchant?: number
     pcs?: number[]
     iconSize?: IconSize
-    domain?: 'classic' | 'tbc' | 'wotlk'
+    domain?: WowheadDomain
     className?: string
     children?: React.ReactNode
     quality?: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'artifact' | 'heirloom' | string

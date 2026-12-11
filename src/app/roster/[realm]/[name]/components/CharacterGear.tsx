@@ -1,9 +1,10 @@
+import type { WowheadDomain } from '@/util/realm-game-version'
 import CharacterItem from "@/components/CharacterItem";
 
 export function CharacterGear({ gear, domain }: {
     gear: { group1: any[], group2: any[], group3: any[] },
     characterName: string,
-    domain: 'classic' | 'tbc' | 'wotlk'
+    domain: WowheadDomain
 }) {
     const { group1, group2, group3 } = gear
     return (

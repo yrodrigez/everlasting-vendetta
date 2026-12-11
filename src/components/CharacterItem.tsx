@@ -1,4 +1,5 @@
 'use client'
+import type { WowheadDomain } from '@/util/realm-game-version'
 import { useCharacterItemsStore } from "@/app/roster/[realm]/[name]/characterItemsStore";
 import { itemTypeInfo } from "@/app/roster/[realm]/[name]/ilvl";
 import { useWoWItem } from '@/hooks/api/use-wow-item';
@@ -164,7 +165,7 @@ export default function ({ item: _item, reverse, bottom, domain }: {
     item: ItemDetails
     reverse?: boolean
     bottom?: boolean
-    domain: 'classic' | 'tbc' | 'wotlk'
+    domain: WowheadDomain
 }) {
     const items = useCharacterItemsStore(state => state.items)
     const [item] = useState<any>(items.find((i: any) => i.item?.id === _item.item.id) ?? _item)
