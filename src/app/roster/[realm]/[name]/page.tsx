@@ -6,7 +6,8 @@ import { CharacterViewOptions } from "@/app/roster/[realm]/[name]/components/Cha
 import GearScore from "@/app/roster/[realm]/[name]/components/GearScore";
 import { LootHistory } from "@/app/roster/[realm]/[name]/components/LootHistory";
 import { StatisticsView } from "@/app/roster/[realm]/[name]/components/StatisticsView";
-import WoWService from "@/services/wow-service";
+import { characterNameFromSlug, isForeverRealm } from "@/util/character-name";
+import { wowheadDomainForRealm } from "@/util/realm-game-version";
 import { GUILD_ID, GUILD_NAME } from '@/util/constants';
 import moment from "moment";
 import Link from "next/link";
@@ -260,14 +261,17 @@ export default async function Page({ params }: { params: Promise<{ name: string,
         return <div>Realm not allowed</div>
     }
 
+    // Slug from the URL ("rime-fang") and the in-game name it stands for
+    // ("rime fang"), used for lookups by name, which are case-insensitive.
     const characterName = decodeURIComponent(name.toLowerCase()).trim()
-
-
-    const {
-        fetchEquipment,
-        getCharacterTalents,
-        fetchCharacterStatistics
-    } = new WoWService()
+    const lookupName = characterNameFromSlug(realmSlug, characterName)
+    // Warcraft Logs coverage of Forever is unverified, so rankings stay hidden there.
+    const showRankings = !isForeverRealm(realmSlug)
+    const profileResource = (resource: 'equipment' | 'specializations' | 'statistics', label: string) =>
+        apiService.anon.getCharacterProfileResource(realmSlug, characterName, resource).catch((error) => {
+            console.error(`Error fetching character ${resource}:`, error)
+            return { error: `Error fetching character ${label}` }
+        })
     const characterInfo = await (async () => {
         try {
             return await apiService.anon.getCharacter(realmSlug, characterName)
@@ -286,10 +290,10 @@ export default async function Page({ params }: { params: Promise<{ name: string,
     const warcraftLogsGateway = new WarcraftLogsGateway(fetch);
 
     const [equipment, talents, characterStatistics, lootHistory, { data: isCharacterBanned }, { data: isMemberPresent }, achievementData, attendance, alters, characterLogs] = await Promise.all([
-        fetchEquipment(characterName, realmSlug),//apiService.anon.getCharacterEquipment(realmSlug, characterName),
-        getCharacterTalents(characterName, realmSlug),
-        fetchCharacterStatistics(characterName, realmSlug),
-        fetchLootHistory(supabase, characterName, realmSlug),
+        profileResource('equipment', 'equipment'),
+        profileResource('specializations', 'talents'),
+        profileResource('statistics', 'statistics'),
+        fetchLootHistory(supabase, lookupName, realmSlug),
         supabase
             .from('banned_member')
             .select('id')
@@ -298,14 +302,14 @@ export default async function Page({ params }: { params: Promise<{ name: string,
             .maybeSingle(),
         supabase.from('ev_member').select('id').eq('id', characterInfo.id).maybeSingle(),
         fetchAchievements(supabase, characterInfo.id),
-        supabase.rpc('raid_attendance', { character_name: characterName, realm_slug: realmSlug }).overrideTypes<{
+        supabase.rpc('raid_attendance', { character_name: lookupName, realm_slug: realmSlug }).overrideTypes<{
             id: string,
             raid_name: string,
             raid_date: string,
             participated: boolean,
         }[]>(),
-        characterRepository.findAlters(characterName, realmSlug),
-        warcraftLogsGateway.getCharacterLogs(realmSlug, characterName).catch((error) => {
+        characterRepository.findAlters(lookupName, realmSlug),
+        !showRankings ? Promise.resolve(null) : warcraftLogsGateway.getCharacterLogs(realmSlug, characterName).catch((error) => {
             console.error('Error fetching Warcraft Logs rankings:', error)
             return null
         })
@@ -382,7 +386,7 @@ export default async function Page({ params }: { params: Promise<{ name: string,
                             label: 'Gear', name: 'gear', children: (
                                 equipmentData.error ? <div className="p-4 text-center text-muted">Equipment service unavailable</div> :
                                     <CharacterGear
-                                        domain={realmSlug === 'living-flame' ? 'classic' : 'tbc'}
+                                        domain={wowheadDomainForRealm(realmSlug)}
                                         characterName={characterName}
                                         gear={{
                                             group1,
@@ -414,11 +418,11 @@ export default async function Page({ params }: { params: Promise<{ name: string,
                             name: 'raid-attendance',
                             children: <AttendanceHeatmap attendance={Array.isArray(attendance.data) ? attendance.data : []} />
                         },
-                        {
+                        (showRankings ? {
                             label: 'Rankings',
                             name: 'rankings',
                             children: <CharacterLogs logs={characterLogs} />
-                        },
+                        } : null),
                         (canSeeAlters ?
                             {
                                 label: 'Characters',

@@ -1,5 +1,18 @@
 import axios, { type AxiosInstance } from 'axios';
 import { FetchCharacterOutput } from '@/hooks/api/use-fetch-character';
+import { toCharacterSlug } from '@/util/character-name';
+
+// A guild member as /wow/roster serves it: the character plus the rank the
+// guild gave it in game.
+export type GuildRosterMember = FetchCharacterOutput & {
+  guildRank?: { id: number; name: string; isAlt: boolean };
+};
+
+export type CharacterProfileResource = 'equipment' | 'specializations' | 'statistics';
+
+/** `realm/character-slug` segment of the API's character routes. */
+const characterPath = (realmSlug: string, characterName: string) =>
+  `${encodeURIComponent(realmSlug.trim().toLowerCase())}/${encodeURIComponent(toCharacterSlug(characterName))}`;
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_EV_API_URL,
@@ -299,7 +312,8 @@ export interface APIServicePort {
     getItem: (itemId: number, options?: { force?: boolean }) => Promise<ItemOutput>;
     gearScore: (characters: { name: string; realm: string }[], force?: boolean) => Promise<GearScoreOutput>;
     getCharacter: (realmSlug: string, characterName: string) => Promise<FetchCharacterOutput>;
-    getGuildRoster: () => Promise<FetchCharacterOutput[]>;
+    getGuildRoster: () => Promise<GuildRosterMember[]>;
+    getCharacterProfileResource: (realmSlug: string, characterName: string, resource: CharacterProfileResource) => Promise<any>;
     getCharacterEquipment: (realmSlug: string, characterName: string) => Promise<{
       characterName: string;
       equippedItems: {
@@ -385,7 +399,7 @@ export const createAPIService = (_api: AxiosInstance = api): APIServicePort => {
   anon: {
     getCharacterAvatar: async (realmSlug: string, characterName: string): Promise<AvatarOutput> => {
       try {
-        const { data } = await _api.get(`/wow/character/avatar/${realmSlug}/${characterName}`);
+        const { data } = await _api.get(`/wow/character/avatar/${characterPath(realmSlug, characterName)}`);
         return data;
       } catch (error) {
         console.error('Error fetching character avatar:', error);
@@ -414,7 +428,7 @@ export const createAPIService = (_api: AxiosInstance = api): APIServicePort => {
 
     getCharacter: async (realmSlug: string, characterName: string) => {
       try {
-        const { data } = await _api.get(`/wow/character/${realmSlug}/${characterName}`);
+        const { data } = await _api.get(`/wow/character/${characterPath(realmSlug, characterName)}`);
         return data?.character as FetchCharacterOutput;
       } catch (error) {
         console.error('Error fetching character:', error, realmSlug, characterName);
@@ -425,11 +439,19 @@ export const createAPIService = (_api: AxiosInstance = api): APIServicePort => {
     getGuildRoster: async () => {
       try {
         const { data } = await _api.get(`/wow/roster`);
-        return data.roster as FetchCharacterOutput[];
+        return data.roster as GuildRosterMember[];
       } catch (error) {
         console.error('Error fetching guild roster:', error);
         throw error;
       }
+    },
+    // Blizzard character resources (equipment, specializations, statistics) as
+    // Blizzard sends them, served by the API so the frontend never calls Blizzard.
+    getCharacterProfileResource: async (realmSlug: string, characterName: string, resource: CharacterProfileResource) => {
+      const { data } = await _api.get(`/wow/character/${characterPath(realmSlug, characterName)}/profile/${resource}`);
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { request_id, ...body } = data ?? {};
+      return body;
     },
     getCharacterEquipment: async (realmSlug: string, characterName: string): Promise<{
       characterName: string;
@@ -458,7 +480,7 @@ export const createAPIService = (_api: AxiosInstance = api): APIServicePort => {
       }[];
     }> => {
       try {
-        const { data } = await _api.get(`/wow/character/${realmSlug}/${characterName}/equipment`);
+        const { data } = await _api.get(`/wow/character/${characterPath(realmSlug, characterName)}/equipment`);
         return data;
       } catch (error) {
         console.error('Error fetching character equipment:', error);

@@ -69,7 +69,7 @@ const rankComparator = (a: any, b: any) => {
 export function getGuildRosterFromGuildInfo(guildInfo: (Character & { updated_at: string; })[], roles: {
     member_id: number;
     role: string;
-}[] | null): (Character & {
+}[] | null, minLevel: number = 58): (Character & {
     rankName: string;
     className: string;
     icon: string;
@@ -138,7 +138,7 @@ export function getGuildRosterFromGuildInfo(guildInfo: (Character & { updated_at
     });
 
     const maxLevelMembers = (guildInfo || []).filter((member: any) => {
-        return !guildMasterIds.includes(member.id) && !vipMembersIds.includes(member.id) && !raidersIds.includes(member.id) && member.level >= 58 && !altersIds.includes(member.id) && !raidLeaderIds.includes(member.id)
+        return !guildMasterIds.includes(member.id) && !vipMembersIds.includes(member.id) && !raidersIds.includes(member.id) && member.level >= minLevel && !altersIds.includes(member.id) && !raidLeaderIds.includes(member.id)
     }).map(function (member: Character) {
         return {
             ...member,
@@ -185,6 +185,25 @@ function getRankName(rank: number) {
     } as any
 
     return ranks[rank] || 'Member'
+}
+
+// Groups by the rank the guild gives in game (Forever), instead of the roles
+// assigned on the website. Characters without a rank are no longer in the
+// in-game roster and are left out.
+export function getGuildRosterByGuildRank(
+    members: (Character & { updated_at: string })[],
+    rankOf: (member: Character) => number | undefined,
+    rankName: (rank: number) => string,
+    minLevel: number,
+) {
+    return members.flatMap((member) => {
+        const rank = rankOf(member)
+        if (rank === undefined || member.level < minLevel) return []
+        return [{
+            ...rosterMapper({ ...member, guild: { ...member.guild, rank } }),
+            rankName: rankName(rank),
+        }]
+    })
 }
 
 function rosterMapper(member: Character) {

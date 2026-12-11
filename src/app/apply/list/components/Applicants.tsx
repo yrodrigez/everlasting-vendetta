@@ -1,5 +1,6 @@
 'use client'
 import { getClassIcon, getRoleIcon } from "@/app/apply/components/utils";
+import { toCharacterSlug } from '@/util/character-name';
 import { Button } from "@/components/Button";
 import { useCharacterStore } from "@/components/characterStore";
 import GearScore from "@/components/GearScore";
@@ -46,7 +47,7 @@ export function Applicants({ applicants }: {
         queryFn: async () => {
             return await Promise.all(applicants.map(async (x) => {
                 try {
-                    const { data } = await api.get(`/wow/character/avatar/${x.realm ?? 'living-flame'}/${encodeURIComponent(x.name.toLowerCase())}`);
+                    const { data } = await api.get(`/wow/character/avatar/${x.realm ?? 'living-flame'}/${encodeURIComponent(toCharacterSlug(x.name))}`);
 
                     return {
                         ...x,
