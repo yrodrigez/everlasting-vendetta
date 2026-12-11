@@ -1,4 +1,5 @@
 import { type ChatMessage } from "./chatStore";
+import { isForeverRealm, isValidCharacterName } from '@/util/character-name';
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -51,7 +52,7 @@ const CharacterChip = ({ name, realmSlug, avatar, className }: {
 };
 
 const CharacterMention = ({ name, realmSlug }: { name: string, realmSlug: string }) => {
-    const isCharacterNameValid = useMemo(() => /^\p{L}{2,12}$/u.test(name.toLocaleLowerCase()), [name])
+    const isCharacterNameValid = useMemo(() => isValidCharacterName(realmSlug, name), [name, realmSlug])
     const { character, isLoading } = useCharacter(realmSlug, name)
 
     if (isLoading) return <MentionChipSkeleton label={capitalize(name)} />;
@@ -211,7 +212,10 @@ const ChatMessageContent = ({
 
     const findAtMentions = useCallback(
         (content: ReactNode[]) => {
-            const mentionPattern = /(<@\d+>|@\p{L}+)/u;
+            // Forever characters are always "Name Surname", so there a mention is two words.
+            const characterMention = isForeverRealm(realmSlug) ? '\\p{L}+ \\p{L}+' : '\\p{L}+';
+            const mentionPattern = new RegExp(`(<@\\d+>|@${characterMention})`, 'u');
+            const namePattern = new RegExp(`^@(${characterMention})$`, 'u');
 
             return content.flatMap((item, i) => {
                 if (typeof item !== 'string') return item;
@@ -224,7 +228,7 @@ const ChatMessageContent = ({
                         return <DiscordMention key={`discord-${i}-${j}`} discordId={discordMatch[1]} realmSlug={realmSlug} />;
                     }
 
-                    const nameMatch = part.match(/^@(\p{L}+)$/u);
+                    const nameMatch = part.match(namePattern);
                     if (nameMatch) {
                         return <CharacterMention key={`mention-${i}-${j}`} name={nameMatch[1]} realmSlug={realmSlug} />;
                     }

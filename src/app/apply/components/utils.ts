@@ -1,3 +1,4 @@
+import { isForeverRealm, isValidCharacterName } from '@/util/character-name';
 export const healingClasses = ['priest', 'paladin', 'shaman', 'druid', 'mage']
 export const tankClasses = ['warrior', 'paladin', 'druid', 'rogue', 'warlock']
 export const dpsClasses = ['warrior', 'paladin', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock']
@@ -12,7 +13,13 @@ export type ApplyFormValues = {
     realm?: string,
 }
 
-export function validateCharactersName(name: string) {
+export function validateCharactersName(name: string, realm?: string) {
+    if (isForeverRealm(realm)) {
+        return isValidCharacterName(realm!, name)
+            ? { valid: true, error: null }
+            : { valid: false, error: 'Forever characters need their name and surname, e.g. "Rime Fang".' };
+    }
+
     // Check if the name meets the required length
     if (name.length < 2 || name.length > 12) {
         return { valid: false, error: 'Character name must be between 2 and 12 characters long.' };
@@ -42,7 +49,7 @@ export function validateStore(store: ApplyFormValues) {
         return { error: 'Invalid class for dps role' }
     }
 
-    const validation = validateCharactersName(store.name)
+    const validation = validateCharactersName(store.name, store.realm)
     if (!validation.valid) {
         return { error: validation.error }
     }
