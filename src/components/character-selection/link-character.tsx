@@ -11,6 +11,7 @@ import api from "@/lib/api";
 import { useMessageBox } from '@/util/msgBox';
 import { useInvalidateUserCharacters } from '@/hooks/use-user-charcters';
 import { useVistaStore } from "./vista-store";
+import { isForeverRealm, isValidCharacterName } from '@/util/character-name';
 
 const TYPING_DEBOUNCE_MS = 500;
 
@@ -25,9 +26,19 @@ export function LinkCharacter() {
         return new Set(allowedRealms?.map((realm: { slug: string, name: string }) => ({ label: realm.name, slug: realm.slug })) ?? []);
     }, [allowedRealms]);
 
+    const isForever = isForeverRealm(selectedRealm);
+    const sanitizedName = characterName.trim();
+    // Only ask the API for names the realm can have: on Forever that is "Name Surname".
+    const isNameValid = !!selectedRealm && isValidCharacterName(selectedRealm, sanitizedName);
+    const nameHint = selectedRealm && sanitizedName.length >= 3 && !isNameValid
+        ? (isForever
+            ? 'Forever characters need their name and surname, e.g. "Rime Fang".'
+            : 'Character names are a single word of 2 to 12 letters.')
+        : null;
+
     const triggerFetch = useCallback(() => {
         const sanitized = characterName.trim();
-        if (!selectedRealm || sanitized.length < 3) {
+        if (!selectedRealm || sanitized.length < 3 || !isValidCharacterName(selectedRealm, sanitized)) {
             return;
         }
 
@@ -51,7 +62,7 @@ export function LinkCharacter() {
         }
 
         const sanitized = characterName.trim();
-        if (!selectedRealm || sanitized.length < 3) {
+        if (!selectedRealm || sanitized.length < 3 || !isValidCharacterName(selectedRealm, sanitized)) {
             return;
         }
 
@@ -118,15 +129,17 @@ export function LinkCharacter() {
                         triggerImmediateFetch();
                     }
                 }}
-                placeholder={selectedRealm ? "Character Name" : "Select a realm first"}
+                placeholder={!selectedRealm ? "Select a realm first" : isForever ? "Name Surname (e.g. Rime Fang)" : "Character Name"}
                 size="lg"
                 value={characterName}
+                isInvalid={!!nameHint}
+                errorMessage={nameHint}
             />
             <div className="flex flex-col gap-4 w-full items-center">
                 <LinkCharacterView character={character} isLoaded={(!!character && !isPending)} isError={isError} isLoading={isPending || isLoading} />
                 <Button
                     onPress={onLinkCharacter}
-                    isDisabled={!character || isPending || isError}
+                    isDisabled={!character || isPending || isError || !isNameValid}
                     className="w-full"
                     size="lg"
                 >Link to my account</Button>
