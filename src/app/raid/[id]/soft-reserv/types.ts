@@ -21,6 +21,7 @@ export type RaidItem = {
         name: string;
         avatar_url?: string;
         info_url?: string;
+        order?: number;
     }
 };
 export type RaidReset = {

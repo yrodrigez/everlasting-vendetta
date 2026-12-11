@@ -121,7 +121,7 @@ export default function RaidItemsList({ initialReservedItems, resetId, isAdmin }
     }, []);
 
     const groupedByBoss = useMemo<{
-        [bossName: string]: RaidItem[]
+        [boss: string]: RaidItem[]
     }>(() => {
         return filteredItems.reduce((acc, item) => {
             const bossName = item?.boss?.name || ''
@@ -152,6 +152,10 @@ export default function RaidItemsList({ initialReservedItems, resetId, isAdmin }
                 {Object.entries(groupedByBoss).sort(([a], [b]) => {
                     if (a === 'Trash') return 1
                     if (b === 'Trash') return -1
+                    // Bosses without an order go after the ordered ones; ties fall back to the name.
+                    const aOrder = groupedByBoss[a]?.[0]?.boss?.order ?? Number.POSITIVE_INFINITY
+                    const bOrder = groupedByBoss[b]?.[0]?.boss?.order ?? Number.POSITIVE_INFINITY
+                    if (aOrder !== bOrder) return aOrder < bOrder ? -1 : 1
                     return a.localeCompare(b)
                 }).map(([bossName, bossItems]) => {
                     const boss = bossItems[0]?.boss || null
