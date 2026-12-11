@@ -16,12 +16,13 @@ const FOREVER_GUILD_RANK_NAMES = ['Guild master', 'Raid Lead', 'Officer', 'Veter
 export const foreverGuildRankName = (rank: number): string =>
     FOREVER_GUILD_RANK_NAMES[rank] ?? `Rank ${rank + 1}`
 
-export type WowheadDomain = 'classic' | 'classic-plus' | 'tbc' | 'wotlk'
+export type WowheadDomain = 'classic' | 'forever' | 'tbc' | 'wotlk'
 
-// wowhead keeps Forever's items in its "classic-plus" database (dataEnv 16),
-// which also holds every Classic item; other Classic Era realms use "classic".
+// wowhead keeps Forever's items in its Classic Plus database (dataEnv 16),
+// which also holds every Classic item. Its tooltip script and site address it
+// as "forever"; other Classic Era realms use "classic".
 export const wowheadDomainForRealm = (realmSlug?: string | null): WowheadDomain => {
     const slug = (realmSlug ?? '').trim().toLowerCase()
-    if (slug === 'forever') return 'classic-plus'
+    if (slug === 'forever') return 'forever'
     return isClassicEraRealm(slug) ? 'classic' : 'tbc'
 }
