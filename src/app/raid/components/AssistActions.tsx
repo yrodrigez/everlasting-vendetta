@@ -10,7 +10,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useAuthManagerWindowStore } from "@/stores/auth-manager-window-store";
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { Accessibility, ArrowUpCircle, CalendarOff, CircleOff, Key, Lock, ShieldAlert } from "lucide-react";
+import { Accessibility, CalendarOff, CircleOff, Key, Lock } from "lucide-react";
+import { RaidCharacterPicker } from "./RaidCharacterPicker";
 import moment from "moment-timezone";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -54,7 +55,6 @@ export default function AssistActions({
     const selectedRole = useMemo(() => selectedCharacter?.selectedRole, [selectedCharacter])
 
 
-    const openCharacterSelectionWindow = useAuthManagerWindowStore(state => state.onOpen);
     const { onOpen: openAuth } = useAuthManagerWindowStore()
 
 
@@ -81,19 +81,13 @@ export default function AssistActions({
         return <div className="text-yellow-500 flex items-center min-h-7 gap-2"> <Lock size={16} /> Raid is Locked</div>
     }
 
-    if (selectedCharacter?.realm.slug !== (realm ?? 'living-flame')) {
-        return <div className="text-red-500 flex items-center min-h-7 gap-2"><ShieldAlert size={16} />Selected character's realm does not match raid's realm. <Button size="sm" onPress={openCharacterSelectionWindow}>Change Character</Button></div>
+    if (!realm) return <p>Raid realm unavailable.</p>
+    if (selectedCharacter?.realm?.slug !== realm || !(selectedCharacter.level >= minLvl)) {
+        return <RaidCharacterPicker realm={realm} minLevel={minLvl} />
     }
 
     if (!selectedRole) {
         return <div className="text-red-500 flex items-center min-h-7 gap-2">Select a role first</div>
-    }
-
-    if ((selectedCharacter?.level ?? 0) < minLvl) {
-        return <div className="text-red-500 flex items-center gap-2">
-            <ArrowUpCircle size={16} />
-            You should be at level {minLvl} to participate
-        </div>
     }
 
     if (participants.find(p => p.member.id === selectedCharacter?.id && p.details.status === RAID_STATUS.BENCH)) {

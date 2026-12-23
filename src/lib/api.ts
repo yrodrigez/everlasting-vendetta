@@ -1,4 +1,5 @@
 import axios, { type AxiosInstance } from 'axios';
+import type { Role } from '@/components/characterStore';
 import { FetchCharacterOutput } from '@/hooks/api/use-fetch-character';
 import { toCharacterSlug } from '@/util/character-name';
 
@@ -277,7 +278,7 @@ export type StoredSelectedCharacter = {
   avatar: string,
   last_login_timestamp: number,
   faction: string,
-  selectedRole?: string
+  selectedRole?: Role
 }
 
 export type RaidResetRrsOutput = {
@@ -350,7 +351,8 @@ export interface APIServicePort {
   };
   characters: {
     link: (characterName: string, realmSlug: string) => Promise<any>;
-    setSelected: (characterId: number, character: Record<string, any>) => Promise<void>;
+    setSelected: (characterId: number) => Promise<StoredSelectedCharacter>;
+    setRole: (characterId: number, selectedRole: Role) => Promise<StoredSelectedCharacter>;
     getSelected: () => Promise<StoredSelectedCharacter | null>;
   };
   raids: {
@@ -538,29 +540,17 @@ export const createAPIService = (_api: AxiosInstance = api): APIServicePort => {
         throw error;
       }
     },
-    setSelected: async (characterId: number, character: Record<string, any>) => {
-      if (shouldWaitForClientSession && !sessionReady) {
-        return;
-      }
-      try {
-        const { data } = await _api.post(`/auth/characters/select`, { characterId, character });
-        return data;
-      } catch (error) {
-        console.error('Error setting selected character:', error);
-        return null; // Return null if there's an error setting the selected character
-      }
+    setSelected: async (characterId) => {
+      const { data } = await _api.post<StoredSelectedCharacter>('/auth/characters/select', { characterId });
+      return data;
+    },
+    setRole: async (characterId, selectedRole) => {
+      const { data } = await _api.post<StoredSelectedCharacter>('/auth/characters/role', { characterId, selectedRole });
+      return data;
     },
     getSelected: async (): Promise<StoredSelectedCharacter | null> => {
-      if (shouldWaitForClientSession && !sessionReady) {
-        return null;
-      }
-      try {
-        const { data } = await _api.get(`/auth/characters/selected`);
-        return data;
-      } catch (error) {
-        console.error('Error fetching selected character:', error);
-        return null; // Return null if there's an error fetching the selected character
-      }
+      const { data } = await _api.get<StoredSelectedCharacter | null>('/auth/characters/selected');
+      return data?.realm?.slug?.trim() ? data : null;
     },
   },
   raids: {

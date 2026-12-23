@@ -5,6 +5,8 @@ import { setAccessTokenGetter as setAccessTokenApi } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { withRefreshMutex } from "../util/auth/refresh-mutex";
 import { clearAllCookies } from "@/util";
+import { useCharacterStore } from "@/components/characterStore";
+import { toast } from "sonner";
 
 export interface Session {
   id: string;
@@ -72,6 +74,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessTokenGetter(() => accessToken);
     setAccessTokenApi(() => accessToken);
   }, [accessToken]);
+
+  useEffect(() => {
+    const { clear, syncSelection } = useCharacterStore.getState();
+    clear();
+    if (!user?.id) return;
+    let active = true;
+    const sync = () => {
+      if (document.visibilityState === 'visible') {
+        void syncSelection().catch(() => {
+          if (active) toast.error('Could not verify your active character.', {
+            action: { label: 'Retry', onClick: sync }
+          });
+        });
+      }
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [user?.id]);
 
   const refreshToken = useCallback(async () => withRefreshMutex(async (): Promise<{ accessToken?: string, ok: boolean }> => {
     const res = await fetch('/api/v1/auth/refresh', {

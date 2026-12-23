@@ -24,8 +24,9 @@ function Providers({ children }: { children: ReactNode, didSsrRefresh?: boolean,
             return;
         }
 
-        router.refresh();
-    }, [selectedCharacter, router]);
+        // The reservation flow owns its refresh so a realm change cannot unmount the draft.
+        if (!window.location.pathname.endsWith('/soft-reserv')) router.refresh();
+    }, [selectedCharacter?.id, selectedCharacter?.realm.slug, selectedCharacter?.selectedRole, router]);
 
     return (
         <AuthProvider>
