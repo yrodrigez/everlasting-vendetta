@@ -10,6 +10,7 @@ import { useCharacterStore } from "@/components/characterStore";
 import { sendActionEvent } from '@/hooks/usePageEvent';
 import { PLAYABLE_ROLES } from '@/util/constants';
 import { useRouter } from "next/navigation";
+import { toast } from "@/components/toast";
 import { useShallow } from "zustand/react/shallow";
 
 
@@ -115,9 +116,18 @@ export function ConfirmAssistance({ raidId, hasLootReservations = false }: {
                                                     `bg-moss text-gold rounded border border-moss-100 relative hover:bg-dark hover:border-dark-100 opacity-100`
                                                     + ` ${selectedRole === role.value ? 'bg-dark text-gold border-gold' : ''}`
                                                 }
-                                                onPress={() => {
-                                                    if (selectedRole !== role.value) setRole(role.value)
-                                                    setTimeout(() => confirmRaid(role.value), 400)
+                                                onPress={async () => {
+                                                    setLoading(true)
+                                                    try {
+                                                        if (selectedRole !== role.value) await setRole(role.value)
+                                                        if (useCharacterStore.getState().selectedCharacter?.id !== selectedCharacter?.id) {
+                                                            throw new Error('Character changed')
+                                                        }
+                                                        confirmRaid(role.value)
+                                                    } catch {
+                                                        setLoading(false)
+                                                        toast.error('Could not confirm your character and role.')
+                                                    }
                                                 }}
                                             ><span className="relative min-w-6 max-w-12 h-6 group">
                                                     {role.value.split('-').map((roleValue, i, arr) => (

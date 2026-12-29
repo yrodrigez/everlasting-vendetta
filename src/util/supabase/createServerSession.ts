@@ -1,7 +1,7 @@
 'use server'
 import { createAPIService, createServerApiClient, type StoredSelectedCharacter } from '@/lib/api'
 import { makeRefreshSessionUseCase } from '@/shared/auth/factories/make-refresh-session-use-case'
-import { GUILD_REALM_NAME, GUILD_REALM_SLUG, REFRESH_TOKEN_COOKIE_KEY } from '@/util/constants'
+import { REFRESH_TOKEN_COOKIE_KEY } from '@/util/constants'
 import { cache } from 'react'
 import { type SupabaseClient, createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
@@ -37,17 +37,14 @@ export type UserProfile = {
 }
 
 function normalizeSelectedCharacter(character: StoredSelectedCharacter | null): UserSelectedCharacter | null {
-    if (!character) {
+    if (!character?.realm?.slug?.trim()) {
         return null;
     }
 
     const selectedRole = character.selectedRole;
     const characterClass = character.playable_class?.name ?? character.character_class?.name;
-    const realmSlug = character.realm?.slug ?? GUILD_REALM_SLUG;
-    const realm = {
-        slug: realmSlug,
-        name: character.realm?.name ?? GUILD_REALM_NAME,
-    };
+    const realm = character.realm;
+    const realmSlug = realm.slug;
 
     return {
         id: character.id,
@@ -132,7 +129,8 @@ const resolveServerSession = cache(async function resolveServerSession(): Promis
     }
 
 
-    const selectedCharacter = normalizeSelectedCharacter(await apiService.characters.getSelected());
+    // Keep authenticated pages available on a failed lookup, without authorizing character actions.
+    const selectedCharacter = normalizeSelectedCharacter(await apiService.characters.getSelected().catch(() => null));
     const sessionInfo = JSON.parse(Buffer.from((accessToken?.split?.('.')[1]) ?? '', 'base64url').toString('utf8'));
     async function getSession(): Promise<UserProfile> {
         const memberId = sessionInfo.sub

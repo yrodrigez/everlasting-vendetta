@@ -6,6 +6,8 @@ import { registerSessionRefresh } from "@/lib/session-retry";
 import { useRouter } from "next/navigation";
 import { withRefreshMutex } from "../util/auth/refresh-mutex";
 import { clearAllCookies } from "@/util";
+import { useCharacterStore } from "@/components/characterStore";
+import { toast } from "@/components/toast";
 
 export interface Session {
   id: string;
@@ -90,6 +92,29 @@ export function AuthProvider({ children, hasRefreshCookie }: { children: ReactNo
       isBanned: decoded.isBanned
     });
   }, []);
+
+  useEffect(() => {
+    const { clear, syncSelection } = useCharacterStore.getState();
+    clear();
+    if (!user?.id) return;
+    let active = true;
+    const sync = () => {
+      if (document.visibilityState === 'visible') {
+        void syncSelection().catch(() => {
+          if (active) toast.error({
+            title: 'Could not verify your active character.',
+            description: <button type="button" onClick={sync}>Retry</button>
+          });
+        });
+      }
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [user?.id]);
 
   const refreshToken = useCallback(async () => withRefreshMutex(async () => {
     if (!canRefresh.current) return { ok: false };

@@ -6,6 +6,7 @@ import { faLock, faLockOpen } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Tooltip } from "@heroui/react";
 import { useMemo } from "react";
+import { useRaidItems } from "./raid-items-context";
 
 export default function YourReservations({ resetId, initialReservedItems, baseReservationAmount = 0 }: {
     resetId: string,
@@ -22,6 +23,7 @@ export default function YourReservations({ resetId, initialReservedItems, baseRe
         globalLoading,
     } = useReservations(resetId, initialReservedItems)
 
+    const { reservationCharacter } = useRaidItems()
     const extraSR = useMemo(() => {
         return (maxReservations - baseReservationAmount);
     }, [stateReservations, resetId, baseReservationAmount, maxReservations])
@@ -55,7 +57,7 @@ export default function YourReservations({ resetId, initialReservedItems, baseRe
         <div className={
             `flex flex-col justify-between rounded-md`
         }>
-            <h3 className="text-lg font-bold">Reserved items: {
+            <h3 className="text-lg font-bold">{reservationCharacter.name}: {
                 stateReservations.length
             } / {maxReservations}
                 {<sup

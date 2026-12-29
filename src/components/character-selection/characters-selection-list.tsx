@@ -114,32 +114,28 @@ function WelcomeVideo() {
 }
 
 const CharacterView = ({ character }: { character: any }) => {
-    const { setSelectedCharacter, selectedCharacter } = useCharacterStore(state => state);
+    const { setSelectedCharacter, selectedCharacter, saving } = useCharacterStore(state => state);
     const api = createAPIService();
     const { alert } = useMessageBox();
     const onSelect = useCallback(async () => {
-        if (selectedCharacter?.id === character.id) {
+        if (saving || selectedCharacter?.id === character.id) {
             return;
         }
         try {
-            await Promise.all([
-                api.characters.setSelected(character.id, character),
-                api.analytics.sendEvent({
-                    event_name: 'character_selected',
-                    event_type: 'character_selection',
-                    metadata: {
-                        character_id: character.id,
-                        character_name: character.name,
-                        character_level: character.level,
-                        character_class: character.className,
-                        realm_name: character.realm?.name,
-                    }
-                })
-            ]);
-            setSelectedCharacter(character);
+            await setSelectedCharacter(character);
+            void api.analytics.sendEvent({
+                event_name: 'character_selected',
+                event_type: 'character_selection',
+                metadata: {
+                    character_id: character.id,
+                    character_name: character.name,
+                    character_level: character.level,
+                    character_class: character.className,
+                    realm_name: character.realm?.name,
+                }
+            }).catch(() => {});
 
         } catch (error) {
-            console.error('Error selecting character:', error);
             alert({
                 title: 'Error selecting character',
                 message: 'An error occurred while selecting the character. Please try again.',
@@ -147,7 +143,7 @@ const CharacterView = ({ character }: { character: any }) => {
             });
         }
 
-    }, [character, selectedCharacter, setSelectedCharacter, api.characters, api.analytics, alert]);
+    }, [character, selectedCharacter, saving, setSelectedCharacter, api.analytics, alert]);
 
     return (
         <article
@@ -176,7 +172,7 @@ const CharacterView = ({ character }: { character: any }) => {
     );
 }
 export function CharactersSelectionList() {
-    const { characters = [], isLoading } = useUserCharacters();
+    const { characters, isLoading, error, refetch } = useUserCharacters();
     const { allowedRealms } = useAllowedRealms();
     const { setCharacters } = useCharacterStore(state => state);
 
@@ -185,7 +181,7 @@ export function CharactersSelectionList() {
     const { alert } = useMessageBox();
 
     useEffect(() => {
-        if (characters.length > 0) {
+        if (characters) {
             setCharacters(characters);
         }
     }, [characters, setCharacters]);
@@ -193,7 +189,7 @@ export function CharactersSelectionList() {
     const setVista = useVistaStore(state => state.setVista);
     const currentVista = useVistaStore(state => state.vista);
     useEffect(() => {
-        if (characters.length === 0 && !isLoading && currentVista === 'list') {
+        if (characters?.length === 0 && !error && !isLoading && currentVista === 'list') {
             alert({
                 title: 'Welcome to Everlasting Vendetta!',
                 message: <WelcomeVideo />,
@@ -202,7 +198,11 @@ export function CharactersSelectionList() {
             });
             setVista('link');
         }
-    }, [characters, isLoading, setVista, alert]);
+    }, [characters, error, isLoading, currentVista, setVista, alert]);
+
+    if (error) {
+        return <p role="alert">Could not load your characters. <button type="button" onClick={() => void refetch()}>Retry</button></p>;
+    }
 
     if (isLoading) {
         return (
@@ -223,7 +223,7 @@ export function CharactersSelectionList() {
 
     return (
         <ScrollShadow className="flex flex-col gap-3 w-full h-72 overflow-auto scrollbar-pill px-1">
-            {characters?.sort((a: any, b: any) => {
+            {characters?.slice().sort((a: any, b: any) => {
                 // Keep selected character on top
                 if (selectedCharacter?.id === a.id) return -1;
                 if (selectedCharacter?.id === b.id) return 1;
@@ -232,7 +232,7 @@ export function CharactersSelectionList() {
                 if (a.level < b.level) return 1;
                 // Finally sort by name ascending
                 return a.name.localeCompare(b.name);
-            }).filter((character: any) => allowedRealms.map((realm: { name: string }) => realm.name).includes(character.realm.name)).map((character: any) => (
+            }).filter((character: any) => allowedRealms.some((realm: { slug: string }) => realm.slug === character.realm?.slug)).map((character: any) => (
                 <CharacterView key={character.id} character={character} />
             ))}
         </ScrollShadow>

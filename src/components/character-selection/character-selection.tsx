@@ -56,11 +56,12 @@ export function CharacterSelection({ isBattlenet }: { isBattlenet?: boolean }) {
     }, [activeIndex]);
 
     const selectedCharacter = useCharacterStore(state => state.selectedCharacter);
+    const saving = useCharacterStore(state => state.saving);
     useEffect(() => {
         if (selectedCharacter && !selectedCharacter.selectedRole) {
             setActiveVista('role-selection');
         }
-    }, [vistas, selectedCharacter, setActiveVista, activeIndex, activeVista]);
+    }, [selectedCharacter?.id, selectedCharacter?.selectedRole, setActiveVista]);
 
     const { logout } = useAuth();
     const { onClose } = useAuthManagerWindowStore();
@@ -138,7 +139,7 @@ export function CharacterSelection({ isBattlenet }: { isBattlenet?: boolean }) {
                     Logout
                 </Button>
                 <Button
-                    isDisabled={!selectedCharacter?.selectedRole}
+                    isDisabled={saving || !selectedCharacter?.selectedRole}
                     className="w-full rounded"
                     onPress={onClose}
                 >

@@ -19,7 +19,12 @@ function Providers({ children, hasRefreshCookie }: { children: ReactNode, hasRef
     const router = useRouter();
 
     useEffect(() => useCharacterStore.subscribe((state, previous) => {
-        if (state.selectedCharacter !== previous.selectedCharacter) {
+        // Reservations own their refresh so switching characters preserves the draft.
+        if (window.location.pathname.endsWith('/soft-reserv')) return;
+        const current = state.selectedCharacter;
+        const prior = previous.selectedCharacter;
+        if (current?.id !== prior?.id || current?.realm.slug !== prior?.realm.slug ||
+            current?.selectedRole !== prior?.selectedRole) {
             router.refresh();
         }
     }), [router]);

@@ -8,6 +8,7 @@ import RaidItemsList from "@/app/raid/[id]/soft-reserv/RaidItemsList";
 import YourReservations from "@/app/raid/[id]/soft-reserv/YourReservations";
 import { WishlistPanel } from "@/app/raid/[id]/soft-reserv/WishlistPanel";
 import RaidTimeInfo from "@/app/raid/components/RaidTimeInfo";
+import { RaidCharacterPicker } from "@/app/raid/components/RaidCharacterPicker";
 import createServerSession from '@/util/supabase/createServerSession';
 import moment from "moment";
 import { Metadata } from "next";
@@ -194,88 +195,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         />
     }
 
-    if (!loggedInUser.selectedCharacter) {
+    const character = loggedInUser.selectedCharacter
+    const { realm, raid } = resetData.data
+    if (!realm || !raid) return <SomethingWentWrong header="Raid requirements unavailable" />
+    if (!character || character.realmSlug !== realm || !(character.level >= raid.min_level)) {
         return <SomethingWentWrong
-            header="No Character Selected"
-            body={
-                <>
-                    <p>
-                        You do not have a character selected. Please select a character to view raid reservations.
-                    </p>
-                    <p
-                        className="mt-3 text-xs text-primary/55"
-                    >
-                        If you believe this is an error, please contact support or try again later.
-                    </p>
-                </>
-            }
-            footer={<>
-                <div>
-                    <Button
-                        as="a"
-                        className="w-full"
-                        href={`/raid/${raidId}`}>
-                        Go Back To Raid
-                    </Button>
-                </div>
-            </>
-            }
-        />
-    }
-
-    if (loggedInUser.selectedCharacter?.realmSlug !== resetData.data.realm) {
-        return <SomethingWentWrong
-            header="Realm Mismatch"
-            body={
-                <>
-                    <p>
-                        Your selected character's realm <b>{formatRealmName(loggedInUser.selectedCharacter?.realmSlug)}</b> does not match the raid's realm <b>{formatRealmName(resetData.data.realm)}</b>.
-                    </p>
-                    <p>
-                        Please switch to a character on the correct realm to access the raid reservations.
-                    </p>
-                    <p
-                        className="mt-3 text-xs text-primary/55"
-                    >
-                        If you believe this is an error, please contact support or try again later.
-                    </p>
-                </>
-            }
-            footer={<>
-                <div>
-                    <Button
-                        as="a"
-                        className="w-full"
-                        href={`/raid/${raidId}`}>
-                        Go Back To Raid
-                    </Button>
-                </div>
-            </>
-            }
-        />
-    }
-
-    const loggedInCharacter = loggedInUser.selectedCharacter
-    const raid = resetData.data.raid
-    const raidMinLevel = raid?.min_level
-    if (Number(raidMinLevel) > Number(loggedInCharacter?.level ?? 0) && false) {
-        return <SomethingWentWrong
-            header="Character Level Too Low"
-            body={
-                <>
-                    <p>
-                        Your character <b>{loggedInCharacter?.name}</b> is level <b>{loggedInCharacter?.level}</b>, which is below the required level of <b>{raidMinLevel}</b> to participate in this raid.
-                    </p>
-                    <p>
-                        We encourage you to engage in other activities to level up your character which is only <b>{raidMinLevel - (loggedInCharacter?.level ?? 0)}</b> levels away from the required level.
-                    </p>
-                    <p
-                        className="mt-3 text-xs text-primary/55"
-                    >
-                        If you think this is an error please try disconnecting from the game and login in an incognito window.
-                    </p>
-                </>
-            }
+            header={!character ? 'No Character Selected' : character.realmSlug !== realm ? 'Realm Mismatch' : 'Character Level Too Low'}
+            subheader={character ? `Selected: ${character.name} · ${formatRealmName(character.realmSlug)} · Level ${character.level}` : raid.name}
+            body={<RaidCharacterPicker realm={realm} minLevel={raid.min_level} />}
+            footer={<Button as="a" className="w-full" href={`/raid/${raidId}`}>Go Back To Raid</Button>}
         />
     }
 
@@ -290,7 +218,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     return (
         <div
             className="w-full flex-col flex h-full justify-between relative items-center p-2 gap-2 scrollbar-pill lg:overflow-visible flex-1 min-h-0">
-            <RaidItemsProvider raidId={raidIdStr} initialReservations={reservations} resetId={raidId} initialItems={items} isOpen={!resetData.data.reservations_closed} raidStatus={resetData.data.status}>
+            <RaidItemsProvider key={resetId} realm={realm} minLevel={raid.min_level} initialCharacter={{ id: character.id, name: character.name }}
+                raidId={raidIdStr} initialReservations={reservations} resetId={resetId} initialItems={items} isOpen={!resetData.data.reservations_closed}>
                 <div
                     className={'lg:hidden lg:top-0 lg:-left-72 w-64 h-48 z-50 border-gold border rounded-md inline-flex '}>
                     <div className="relative flex w-full h-full">

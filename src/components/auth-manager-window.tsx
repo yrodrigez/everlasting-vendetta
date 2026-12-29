@@ -10,6 +10,7 @@ export function AuthManagerWindow() {
     const isOpen = useAuthManagerWindowStore(state => state.isOpen);
     const onOpenChange = useAuthManagerWindowStore(state => state.onOpenChange);
     const selectedCharacter = useCharacterStore(state => state.selectedCharacter);
+    const saving = useCharacterStore(state => state.saving);
     const { user } = useAuth();
     const isBattleNetUser = useMemo(() => user?.provider?.indexOf('bnet') !== -1, [user]);
 
@@ -19,9 +20,9 @@ export function AuthManagerWindow() {
             size="md"
             onOpenChange={onOpenChange}
             backdrop="blur"
-            hideCloseButton={!selectedCharacter?.selectedRole}
+            hideCloseButton={saving || !selectedCharacter?.selectedRole}
             placement="center"
-            isDismissable={!!selectedCharacter?.selectedRole}>
+            isDismissable={!saving && !!selectedCharacter?.selectedRole}>
             <ModalContent className={
                 `bg-wood`
             }>
