@@ -4,7 +4,8 @@ import { HeaderMenuButtonOnOff } from "@/components/header-button-on-off";
 import { HeaderMenuButton } from "@/components/HeaderMenuButton";
 import ResizeManager from "@/components/ResizeManager";
 import VxHomeButton from "@/components/vx-exchange/vx-home-button";
-import { GUILD_REALM_NAME } from "@/util/constants";
+import { GUILD_REALM_NAME, REFRESH_TOKEN_COOKIE_KEY } from "@/util/constants";
+import { cookies } from "next/headers";
 import createServerSession from "@/util/supabase/createServerSession";
 import { config } from '@fortawesome/fontawesome-svg-core';
 import '@fortawesome/fontawesome-svg-core/styles.css';
@@ -54,7 +55,7 @@ export default async function RootLayout({
             <body className={inter.className}
                 style={{ width: '100%', height: '100vh', overflow: 'auto', display: 'flex', flexDirection: 'column' }}
                 suppressHydrationWarning>
-                <Providers>
+                <Providers hasRefreshCookie={!!(await cookies()).get(REFRESH_TOKEN_COOKIE_KEY)?.value}>
                     <div className="block w-full h-full">
                         <div className="block w-full h-[80px] top-0 right-0">
                             <div

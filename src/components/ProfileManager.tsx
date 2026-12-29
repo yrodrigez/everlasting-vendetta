@@ -29,7 +29,7 @@ import { sendActionEvent } from '@/hooks/usePageEvent';
 import { useAuthManagerWindowStore } from "@/stores/auth-manager-window-store";
 import { createRosterMemberRoute } from "@/util/create-roster-member-route";
 import { useSupabase } from "@/context/SupabaseContext";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 export function isRoleAssignable(role: 'tank' | 'healer' | 'dps' | string, characterClass: string | undefined, realmSlug: string = 'living-flame'): boolean {
     if (!characterClass) return false
@@ -77,6 +77,9 @@ const MenuItem = ({ text, onClick, icon }: { text: string, onClick: () => void, 
 
 export default function ProfileManager() {
     const selectedCharacter = useCharacterStore(state => state.selectedCharacter)
+    const selectionReady = useCharacterStore(state => state.selectionReady)
+    const saving = useCharacterStore(state => state.saving)
+    const pathname = usePathname()
     const [popoverOpen, setPopoverOpen] = useState(false)
     const { isAuthenticated, user, logout } = useAuth()
     const supabase = useSupabase();
@@ -94,10 +97,10 @@ export default function ProfileManager() {
     const setVista = useVistaStore(state => state.setVista);
 
     useEffect(() => {
-        if (!user || !isAuthenticated || !supabase) return
+        if (!user || !isAuthenticated || !supabase || !selectionReady || saving) return
 
         if (!selectedCharacter) {
-            openAuthManagerWindow()
+            if (!pathname.endsWith('/soft-reserv')) openAuthManagerWindow()
             return
         }
 
@@ -105,7 +108,7 @@ export default function ProfileManager() {
             openAuthManagerWindow()
             return
         }
-    }, [selectedCharacter, user, isAuthenticated, supabase, router])
+    }, [selectedCharacter, user, isAuthenticated, supabase, selectionReady, saving, pathname, openAuthManagerWindow])
 
     return (<>
         <Popover isOpen={popoverOpen} onOpenChange={setPopoverOpen}>

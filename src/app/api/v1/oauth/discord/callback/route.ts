@@ -63,14 +63,12 @@ export async function GET(request: NextRequest) {
     if (linkAccount) {
         const { auth, accessToken } = await createServerSession();
         const session = await auth.getSession();
-        console.log('[Discord Callback] session result:', { hasSession: !!session, sessionId: session?.id });
 
         if (!session || !accessToken) {
             console.error('No authenticated session found for linking Discord account');
             return NextResponse.redirect(requestURL.origin + '/?error=not_logged_in');
         }
 
-        console.log('Linking Discord account for user:', session.id, tokenData, accessToken);
         const linkResponse = await fetch(`${evApiUrl}/auth/link-oauth-account`, {
             method: 'POST',
             headers: {

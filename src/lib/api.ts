@@ -1,4 +1,6 @@
 import axios, { type AxiosInstance } from 'axios';
+import { installSessionRetry } from './session-retry';
+import type { Role } from '@/components/characterStore';
 import { FetchCharacterOutput } from '@/hooks/api/use-fetch-character';
 import { toCharacterSlug } from '@/util/character-name';
 
@@ -37,45 +39,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;
-
-      try {
-        const res = await fetch('/api/v1/auth/refresh', {
-          method: 'POST',
-          credentials: 'include'
-        });
-
-        if (!res.ok) {
-          throw new Error('Refresh failed');
-        }
-
-        const { accessToken: newAccessToken, redirectTo } = await res.json();
-
-        if (redirectTo) {
-          const currentPath = window.location.pathname;
-          const url = new URL(redirectTo, window.location.origin);
-          url.searchParams.set('redirectedFrom', currentPath);
-          window.location.href = url.toString();
-          return Promise.reject(new Error('Redirecting to refresh provider token'));
-        }
-
-        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-        return api(originalRequest);
-      } catch (refreshError) {
-        window.location.href = '/api/v1/oauth/bnet/auth';
-        return Promise.reject(refreshError);
-      }
-    }
-
-    return Promise.reject(error);
-  }
-);
+installSessionRetry(api, () => accessTokenGetter?.());
 
 export default api;
 type AvatarOutput = {
@@ -277,7 +241,7 @@ export type StoredSelectedCharacter = {
   avatar: string,
   last_login_timestamp: number,
   faction: string,
-  selectedRole?: string
+  selectedRole?: Role
 }
 
 export type RaidResetRrsOutput = {
@@ -350,7 +314,8 @@ export interface APIServicePort {
   };
   characters: {
     link: (characterName: string, realmSlug: string) => Promise<any>;
-    setSelected: (characterId: number, character: Record<string, any>) => Promise<void>;
+    setSelected: (characterId: number) => Promise<StoredSelectedCharacter>;
+    setRole: (characterId: number, selectedRole: Role) => Promise<StoredSelectedCharacter>;
     getSelected: () => Promise<StoredSelectedCharacter | null>;
   };
   raids: {
@@ -538,29 +503,20 @@ export const createAPIService = (_api: AxiosInstance = api): APIServicePort => {
         throw error;
       }
     },
-    setSelected: async (characterId: number, character: Record<string, any>) => {
-      if (shouldWaitForClientSession && !sessionReady) {
-        return;
-      }
-      try {
-        const { data } = await _api.post(`/auth/characters/select`, { characterId, character });
-        return data;
-      } catch (error) {
-        console.error('Error setting selected character:', error);
-        return null; // Return null if there's an error setting the selected character
-      }
+    setSelected: async (characterId) => {
+      const { data } = await _api.post<StoredSelectedCharacter>('/auth/characters/select', { characterId });
+      return data;
+    },
+    setRole: async (characterId, selectedRole) => {
+      const { data } = await _api.post<StoredSelectedCharacter>('/auth/characters/role', { characterId, selectedRole });
+      return data;
     },
     getSelected: async (): Promise<StoredSelectedCharacter | null> => {
       if (shouldWaitForClientSession && !sessionReady) {
         return null;
       }
-      try {
-        const { data } = await _api.get(`/auth/characters/selected`);
-        return data;
-      } catch (error: any) {
-        console.error('Error fetching selected character:', error.code, error.message);
-        return null; // Return null if there's an error fetching the selected character
-      }
+      const { data } = await _api.get<StoredSelectedCharacter | null>('/auth/characters/selected');
+      return data?.realm?.slug?.trim() ? data : null;
     },
   },
   raids: {

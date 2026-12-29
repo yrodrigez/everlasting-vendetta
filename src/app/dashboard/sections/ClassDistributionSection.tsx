@@ -1,6 +1,6 @@
 import { Card, CardBody, CardHeader } from "@/components/card";
-import { WebEventsRepository } from "../web-events.repository";
 import ClassDistributionChart from "../components/ClassDistributionChart";
+import { WebEventsRepository } from "../web-events.repository";
 
 interface Props {
     repository: WebEventsRepository;
@@ -14,7 +14,7 @@ export default async function ClassDistributionSection({ repository, guildMember
     return (
         <Card className="bg-dark border border-dark-100 p-4">
             <CardHeader>
-                <h2 className="text-xl font-bold text-gray-400">Class Distribution (Guild only)</h2>
+                <h2 className="text-xl font-bold text-gray-400">Class Distribution</h2>
             </CardHeader>
             <CardBody>
                 <ClassDistributionChart data={classDistribution} />

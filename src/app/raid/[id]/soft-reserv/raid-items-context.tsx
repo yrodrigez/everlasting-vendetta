@@ -1,16 +1,14 @@
 'use client'
-import type { Character, RaidItem, Reservation } from "@/app/raid/[id]/soft-reserv/types"
+import type { RaidItem, Reservation } from "@/app/raid/[id]/soft-reserv/types"
 import { useCharacterStore } from '@/components/characterStore'
 import { useSupabase } from '@/context/SupabaseContext'
 import { useAudio } from '@/hooks/use-audio'
 import { sendActionEvent } from '@/hooks/usePageEvent'
-import { registerOnRaid } from '@/lib/database/raid_resets/registerOnRaid'
-import { MemberRole } from '@/types/Member'
+import { RaidCharacterPicker } from '@/app/raid/components/RaidCharacterPicker'
+import { Modal, ModalBody, ModalContent, ModalHeader } from '@heroui/react'
 import { useMessageBox } from '@/util/msgBox'
 import { useQuery } from '@tanstack/react-query'
-import { useRouter } from 'next/navigation'
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ReservationsRepository } from './reservations-repository'
 import { useReservationsRealtime } from './use-reservations-realtime'
 import { useAuth } from "@/context/AuthContext"
@@ -24,7 +22,7 @@ interface RaidItemsContextType {
     reserves: Reservation[]
     setReserves: (items: Reservation[]) => void
     maxReservations: number
-    setMaxReservations: (maxReservations: number) => void
+    reservationCharacter: ReservationCharacter
     yourReserves: Reservation[]
     reservesByItem: { item: RaidItem, reservations: any[] }[]
     wishlistItemIds: number[]
@@ -34,7 +32,7 @@ interface RaidItemsContextType {
     setSelectedItemId: (itemId: number) => void
     isLoading: boolean
     isPending: boolean
-    isPresent: boolean
+    characterChanged: boolean
     reserve: (itemId: number, characterId?: number) => Promise<void>
     remove: (reserveId: string) => Promise<void>
     addToWishlist: (itemId: number) => Promise<void>
@@ -48,59 +46,47 @@ interface RaidItemsContextType {
 
 const RaidItemsContext = createContext<RaidItemsContextType | null>(null)
 
-export const RaidItemsProvider = ({ resetId, children, initialItems = [], isOpen, initialReservations, raidId, raidStatus = null }: { resetId: string, children: ReactNode, initialItems?: RaidItem[], isOpen: boolean, initialReservations: Reservation[], raidId: string, raidStatus?: string | null }) => {
+type ReservationCharacter = { id: number, name: string }
+
+export const RaidItemsProvider = ({ resetId, children, initialItems = [], isOpen, initialReservations, raidId, realm, minLevel, initialCharacter }: {
+    resetId: string, children: ReactNode, initialItems?: RaidItem[], isOpen: boolean, initialReservations: Reservation[],
+    raidId: string, realm: string, minLevel: number, initialCharacter: ReservationCharacter
+}) => {
     const [isReservationsOpen, setIsReservationsOpen] = useState<boolean>(isOpen)
     const supabase = useSupabase();
     const repository = useMemo(() => new ReservationsRepository(supabase), [supabase]);
     const selectedCharacter = useCharacterStore(state => state.selectedCharacter);
     const [reserves, setReserves] = useState<Reservation[]>(initialReservations);
-    const [maxReservations, setMaxReservations] = useState<number>(0);
     const [wishlistItemIds, setWishlistItemIds] = useState<number[]>([]);
+    const [confirmed, setConfirmed] = useState(initialCharacter)
+    const characterChanged = selectedCharacter?.id !== confirmed.id || selectedCharacter.realm?.slug !== realm || !(selectedCharacter.level >= minLevel)
+    const [pendingItem, setPendingItem] = useState<RaidItem | null>(null)
+    const submitting = useRef(false)
     const [selectedItemId, setSelectedItemId] = useState<number>(0);
 
     const yourReserves = useMemo(() => {
-        return reserves?.filter((item: any) => item.member?.id === selectedCharacter?.id) || []
-    }, [reserves, selectedCharacter]);
+        return reserves.filter(item => item.member?.id === confirmed.id)
+    }, [reserves, confirmed.id]);
 
     const reservesByItem = useMemo(() => {
         return repository.groupByItem(reserves)
     }, [reserves, repository]);
 
-    useQuery({
-        queryKey: ['use-reservations-dynamic', resetId, selectedCharacter?.id, !!supabase],
+    const { isLoading, isPending, data: maxReservations = 0, refetch: refreshReservations } = useQuery({
+        queryKey: ['use-reservations-dynamic', resetId, confirmed.id, !!supabase],
         queryFn: async () => {
             const [reservedItems, totalReservations, isOpen] = await Promise.all([
                 repository.fetchReservedItems(resetId),
-                !selectedCharacter?.id ? Promise.resolve(0) : repository.fetchMaxReservations(resetId, selectedCharacter?.id),
+                repository.fetchMaxReservations(resetId, confirmed.id),
                 repository.getReserveOpenStatus(resetId),
             ]);
             setIsReservationsOpen(isOpen)
             setReserves(reservedItems)
-            setMaxReservations(totalReservations)
-            return reservedItems
+            return totalReservations
         },
-        enabled: !!resetId && !!supabase && !!selectedCharacter?.id,
-        staleTime: 30000, // every 30 seconds in case realtime fails
+        enabled: !!resetId && !!supabase,
+        staleTime: 0,
     });
-
-    const { data, isLoading, isPending } = useQuery({
-        queryKey: ['use-reservations', resetId, selectedCharacter?.id],
-        queryFn: async () => {
-
-            const [isPresent] = await Promise.all([
-                selectedCharacter?.id ? repository.isUserPresentInReservations(resetId, selectedCharacter?.id) : Promise.resolve(false),
-            ])
-
-
-            return { isPresent }
-        },
-        staleTime: Infinity,
-        enabled: !!resetId && !!supabase && !!selectedCharacter,
-    });
-
-    const { isPresent } = useMemo(() => {
-        return data ?? { isPresent: false }
-    }, [data]);
 
     const { data: items, refetch } = useQuery({
         queryKey: ['raid-loot', resetId],
@@ -124,20 +110,16 @@ export const RaidItemsProvider = ({ resetId, children, initialItems = [], isOpen
         queryFn: async () => {
             if (!selectedCharacter?.id) return [];
             const itemIds = await repository.fetchWishlistItemIds(raidId, selectedCharacter.id);
-            setWishlistItemIds(itemIds);
+            if (selectedCharacter.id === useCharacterStore.getState().selectedCharacter?.id) setWishlistItemIds(itemIds);
             return itemIds;
         },
-        staleTime: 30000,
+        staleTime: 0,
         enabled: !!raidId && !!supabase && !!selectedCharacter?.id,
     });
 
     useEffect(() => {
-        if (!selectedCharacter?.id) {
-            setWishlistItemIds([]);
-        }
+        setWishlistItemIds([]);
     }, [selectedCharacter?.id]);
-
-    const router = useRouter()
 
     useReservationsRealtime(
         resetId,
@@ -164,12 +146,9 @@ export const RaidItemsProvider = ({ resetId, children, initialItems = [], isOpen
         async () => {
             const isOpen = await repository.getReserveOpenStatus(resetId);
             setIsReservationsOpen(isOpen);
-            router.refresh();
         },
         async () => {
-            if (!selectedCharacter?.id) return setMaxReservations(0);
-            const extraItems = await repository.fetchMaxReservations(resetId, selectedCharacter?.id)
-            setMaxReservations(extraItems)
+            await refreshReservations()
         },
         async () => {
             // On Hard Reserve change
@@ -186,112 +165,60 @@ export const RaidItemsProvider = ({ resetId, children, initialItems = [], isOpen
     const maxReservationsAudio = useAudio('/sounds/HumanMale_err_itemmaxcount01.ogg');
 
     const { user } = useAuth();
-    const [isReserving, setIsReserving] = useState(false);
-    const reserve = useCallback(async (itemId: number, characterId = selectedCharacter?.id) => {
-        if (!characterId || !supabase || !user || isReserving) return
-        setIsReserving(true);
-        if (raidStatus === 'locked' && !isPresent) {
-            toast.error('Raid is locked. You must be a participant to reserve items.')
-            setIsReserving(false);
-            return
+    const submit = useCallback(async (item: RaidItem, expected: ReservationCharacter, forMemberId?: number) => {
+        if (!user || submitting.current) return
+        submitting.current = true
+        const requestConfirmation = () => {
+            if (forMemberId !== undefined) toast.error('Character changed. Check your selection and retry the admin reservation.')
+            else setPendingItem(item)
         }
-
-        if (!isPresent && selectedCharacter) {
-            const className = (selectedCharacter?.playable_class?.name?.toLowerCase() ?? 'mage') as 'warrior' | 'paladin' | 'hunter' | 'rogue' | 'priest' | 'shaman' | 'mage' | 'warlock' | 'druid';
-
-            const { error } = await registerOnRaid(user.id, selectedCharacter.id, resetId, {
-                role: selectedCharacter.selectedRole as MemberRole,
-                status: 'confirmed',
-                className
-            }, supabase);
-
-            if (error) {
-                console.error('Error registering on raid', error);
-                toast.error('Error reserving item: ' + error.message);
-                setIsReserving(false);
-                return;
-            }
-        }
-
-        if (yourReserves.length >= maxReservations && characterId === selectedCharacter?.id) {
-            toast.error(`You have reached the maximum number of reservations (${maxReservations}) for this reset.`);
-            maxReservationsAudio?.play().then().catch(console.error);
-            setIsReserving(false);
-            return;
-        }
-
-        const item = items.find(({ id }) => id === itemId)
-        if (!item) {
-            console.error(`Item with id ${itemId} not found`)
-            setIsReserving(false);
-            return
-        }
-
-        sendActionEvent('soft_reserve_item', { resetId, itemId, itemName: item?.name, characterName: selectedCharacter?.name });
-
-        // Create optimistic reservation
-        const optimisticReservation: Reservation = {
-            id: String(Math.random() * 1000000), // temporary id
-            item: item,
-            item_id: itemId,
-            reset: {
-                id: resetId,
-                raid_date: '',
-                name: '',
-                min_lvl: 0,
-                image_url: '',
-                time: '',
-                end_date: '',
-                reservations_closed: false
-            },
-            member: {
-                id: selectedCharacter?.id || 0,
-                character: selectedCharacter! as unknown as Character,
-            }
-        }
-
-        // Save previous state for rollback
-        const previousReserves = reserves;
-
-        // Optimistic update: Add reservation immediately
-        if (characterId === selectedCharacter?.id) {
-            setReserves([...reserves, optimisticReservation]);
-        }
-        reserveAudio?.play().then().catch(console.error);
-
         try {
-            const { isError, id } = await repository.reserveItem(resetId, itemId, characterId);
-
-            if (isError) {
-                // Rollback on error
-                setReserves(previousReserves);
-                maxReservationsAudio?.play().then().catch(console.error);
-                toast.error(`Max reservations on reset or item reached`);
-                return;
+            const before = useCharacterStore.getState()
+            await before.syncSelection()
+            const { selectedCharacter: current, saving } = useCharacterStore.getState()
+            if (saving || before.selectedCharacter?.id !== expected.id || current?.id !== expected.id ||
+                current.realm?.slug !== realm || !(current.level >= minLevel)) {
+                return requestConfirmation()
             }
-
-            // Success
-            if (characterId === selectedCharacter?.id) {
-                setReserves(currentReserves => currentReserves.map(reservation => {
-                    if (reservation.id === optimisticReservation.id) {
-                        return { ...reservation, id: id || reservation.id };
-                    }
-                    return reservation;
-                }));
+            const response = await fetch('/api/v1/services/reserve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ resetId, itemId: item.id, characterId: expected.id, forMemberId }),
+            })
+            if (response.status === 409) {
+                requestConfirmation()
+                toast.error('Check your character and role before reserving.')
+                return
             }
-
-            // Realtime will handle final synchronization with real data from DB
-        } catch (error) {
-            // Rollback on error
-            console.error('Error reserving item, rolling back:', error);
-            setReserves(previousReserves);
-            toast.error('Error reserving item');
+            const result = await response.json()
+            if (!response.ok || !result.id) {
+                maxReservationsAudio?.play().catch(console.error)
+                toast.error(result.error ?? 'Could not reserve item.')
+                return
+            }
+            setPendingItem(null)
+            if (forMemberId === undefined) setConfirmed(expected)
+            reserveAudio?.play().catch(console.error)
+            sendActionEvent('soft_reserve_item', { resetId, itemId: item.id, itemName: item.name, characterName: current.name })
+            setReserves(await repository.fetchReservedItems(resetId))
+        } catch {
+            toast.error('Could not verify the reservation. Check your reservations before retrying.')
         } finally {
-            setIsReserving(false);
+            submitting.current = false
         }
-    }, [resetId, supabase, items, isPresent, selectedCharacter, reserves, repository, reserveAudio, maxReservationsAudio, raidStatus, isReserving, user]);
+    }, [user, realm, minLevel, resetId, repository, reserveAudio, maxReservationsAudio])
+
+    const reserve = useCallback(async (itemId: number, forMemberId?: number) => {
+        const item = items.find(entry => entry.id === itemId)
+        const actor = forMemberId !== undefined && selectedCharacter ? selectedCharacter : confirmed
+        if (item) await submit(item, actor, forMemberId)
+    }, [items, confirmed, submit, selectedCharacter])
 
     const remove = useCallback(async (reservationId: string) => {
+        if (characterChanged) {
+            toast.error('Switch back to the reservation character before removing items.')
+            return
+        }
         if (!selectedCharacter?.id || !supabase) return
 
         sendActionEvent('soft_reserve_remove', { resetId, reservationId, characterName: selectedCharacter?.name });
@@ -324,13 +251,14 @@ export const RaidItemsProvider = ({ resetId, children, initialItems = [], isOpen
 
         try {
             // Update DB
-            const success = await repository.removeReservationById(reservationId);
-            if (success) {
+            const params = new URLSearchParams({ reservationId, memberId: String(selectedCharacter.id), resetId })
+            const response = await fetch(`/api/v1/services/reserve?${params}`, { method: 'DELETE' })
+            if (response.ok) {
                 removeReserveAudio?.play().then().catch(console.error);
             } else {
                 // Rollback on failure
                 setReserves(previousReserves);
-                toast.error('Error removing reservation');
+                toast.error(response.status === 409 ? 'Character changed. Check your selection.' : 'Error removing reservation');
                 return;
             }
             // Realtime will handle final synchronization
@@ -340,7 +268,7 @@ export const RaidItemsProvider = ({ resetId, children, initialItems = [], isOpen
             setReserves(previousReserves);
             toast.error('Error removing reservation');
         }
-    }, [resetId, supabase, reserves, selectedCharacter, removeReserveAudio, repository]);
+    }, [resetId, supabase, reserves, selectedCharacter, removeReserveAudio, characterChanged]);
 
     const addToWishlist = useCallback(async (itemId: number) => {
         if (!selectedCharacter?.id || !supabase) return;
@@ -444,7 +372,7 @@ export const RaidItemsProvider = ({ resetId, children, initialItems = [], isOpen
             reserves,
             setReserves,
             maxReservations,
-            setMaxReservations,
+            reservationCharacter: confirmed,
             yourReserves,
             reservesByItem,
             wishlistItemIds,
@@ -454,7 +382,7 @@ export const RaidItemsProvider = ({ resetId, children, initialItems = [], isOpen
             setSelectedItemId,
             isLoading,
             isPending,
-            isPresent,
+            characterChanged,
             reserve,
             remove,
             addToWishlist,
@@ -466,6 +394,18 @@ export const RaidItemsProvider = ({ resetId, children, initialItems = [], isOpen
             repository,
         }}>
             {children}
+            {pendingItem && <Modal isOpen hideCloseButton isDismissable={false} isKeyboardDismissDisabled scrollBehavior="inside">
+                <ModalContent>
+                    <ModalHeader>Confirm reservation character</ModalHeader>
+                    <ModalBody className="pb-5">
+                        <p>You started as <b>{confirmed.name}</b>. Current selection: <b>{selectedCharacter?.name ?? 'None'}</b>.</p>
+                        <p>Reserve <b className="text-gold">{pendingItem.name}</b> for the character you choose below.
+                            Existing reservations stay with their characters.</p>
+                        <RaidCharacterPicker realm={realm} minLevel={minLevel} onCancel={() => setPendingItem(null)}
+                            onConfirmed={character => submit(pendingItem, character)} />
+                    </ModalBody>
+                </ModalContent>
+            </Modal>}
         </RaidItemsContext.Provider>
     )
 }

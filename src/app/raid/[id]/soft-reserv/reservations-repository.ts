@@ -71,25 +71,6 @@ export class ReservationsRepository {
         }, [] as RaidItem[])
     }
 
-    public async isUserPresentInReservations(resetId: string, characterId: number): Promise<boolean> {
-        const { data, error } = await this.supabase
-            .from('ev_raid_participant')
-            .select('member_id')
-            .eq('member_id', characterId)
-            .eq('raid_id', resetId)
-            .limit(1)
-
-        console.log('isPresentFn query completed:', { data, error })
-
-        if (error) {
-            console.error('isPresentFn error:', error)
-            return false
-        }
-
-        return !!data?.length
-    }
-
-
     public groupByItem(reservations: Reservation[]) {
         // @ts-ignore
         return reservations.reduce((acc, reservation) => {

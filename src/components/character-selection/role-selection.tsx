@@ -1,6 +1,6 @@
 import { getRoleIcon } from "@/app/apply/components/utils";
 import { PLAYABLE_ROLES } from '@/util/constants';
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "../Button";
 import { isRoleAssignable } from "../ProfileManager";
 import { useCharacterStore } from "../characterStore";
@@ -29,19 +29,27 @@ export function RoleSelection() {
 
     const selectedCharacter = useCharacterStore(state => state.selectedCharacter);
     const setRole = useCharacterStore(state => state.setRole);
+    const saving = useCharacterStore(state => state.saving);
+    const [failed, setFailed] = useState(false);
+    const save = (role: Parameters<typeof setRole>[0]) => {
+        setFailed(false);
+        void setRole(role).catch(() => setFailed(true));
+    };
     const assignableRoles = useMemo(() => {
-        return Object.values(PLAYABLE_ROLES).filter(role => role.value.split('-').every((x: string) => isRoleAssignable(x.toLowerCase(), selectedCharacter?.playable_class?.name?.toLowerCase(), selectedCharacter?.realm?.slug ?? 'living-flame')));
+        if (!selectedCharacter?.realm?.slug) return [];
+        return Object.values(PLAYABLE_ROLES).filter(role => role.value.split('-').every(x => isRoleAssignable(x, selectedCharacter.playable_class?.name?.toLowerCase(), selectedCharacter.realm.slug)));
     }, [selectedCharacter])
 
     useEffect(() => {
         if (assignableRoles.length === 1 && selectedCharacter?.selectedRole !== assignableRoles[0].value) {
-            setRole(assignableRoles[0].value)
+            save(assignableRoles[0].value)
         }
     }, [assignableRoles])
 
 
     return (
         <div>
+            {failed && <p role="alert">Could not save your role. Please try again.</p>}
             {selectedCharacter && (
                 <div
                     className="flex w-full items-center gap-4 mx-auto mb-2 ml-12"
@@ -71,14 +79,14 @@ export function RoleSelection() {
                                 <Button
                                     key={i}
                                     size="lg"
-                                    isDisabled={isDisabled}
+                                    isDisabled={isDisabled || saving}
                                     className={
                                         `bg-moss opacity-100 text-gold rounded border border-moss-100 relative hover:bg-dark hover:border-dark-100 `
                                         + ` ${selectedCharacter?.selectedRole === role.value ? 'bg-dark text-gold border-gold' : ''}`
                                         + ` ${isDisabled ? 'opacity-50 cursor-not-allowed' : ''}`
                                     }
                                     onPress={() => {
-                                        if (selectedCharacter?.selectedRole !== role.value) setRole(role.value)
+                                        if (selectedCharacter?.selectedRole !== role.value) save(role.value)
                                     }}
                                 >
                                     <Role role={role.value} />

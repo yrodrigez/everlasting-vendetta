@@ -5,7 +5,7 @@ import { ModalProvider } from "@/context/ModalProvider";
 import ReactQueryProvider from "@/context/ReactQueryProvider";
 import { HeroUIProvider } from "@heroui/react";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { ApiHealthBanner } from "../components/api-health-banner";
 import { AuthProvider } from "@/context/AuthContext";
 import { SupabaseProvider } from "@/context/SupabaseContext";
@@ -15,22 +15,22 @@ import { ToastProvider } from '@heroui/react';
 
 
 
-function Providers({ children }: { children: ReactNode, didSsrRefresh?: boolean, ssrRefreshedAt?: number }) {
-    const selectedCharacter = useCharacterStore(state => state.selectedCharacter);
+function Providers({ children, hasRefreshCookie }: { children: ReactNode, hasRefreshCookie: boolean }) {
     const router = useRouter();
-    const isFirstRender = useRef(true);
 
-    useEffect(() => {
-        if (isFirstRender.current) {
-            isFirstRender.current = false;
-            return;
+    useEffect(() => useCharacterStore.subscribe((state, previous) => {
+        // Reservations own their refresh so switching characters preserves the draft.
+        if (window.location.pathname.endsWith('/soft-reserv')) return;
+        const current = state.selectedCharacter;
+        const prior = previous.selectedCharacter;
+        if (current?.id !== prior?.id || current?.realm.slug !== prior?.realm.slug ||
+            current?.selectedRole !== prior?.selectedRole) {
+            router.refresh();
         }
-
-        router.refresh();
-    }, [selectedCharacter, router]);
+    }), [router]);
 
     return (
-        <AuthProvider>
+        <AuthProvider hasRefreshCookie={hasRefreshCookie}>
             <SupabaseProvider>
                 <ReactQueryProvider>
                     <ApplicantsContext>

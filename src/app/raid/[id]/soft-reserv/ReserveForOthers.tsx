@@ -65,7 +65,7 @@ export function ReserveForOthers({ resetId, realmSlug }: { resetId: string, real
             toast.error(e.message ?? 'Error reserving item')
         }
 
-    }, [lowerCaseCharacterName, supabase])
+    }, [reserve, supabase])
 
     const { fetchCharacterAsync, character, isPending, isError } = useFetchCharacter()
 

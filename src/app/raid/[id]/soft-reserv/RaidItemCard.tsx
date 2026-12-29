@@ -2,7 +2,7 @@ import { Character, LootHistoryEntry, RaidItem, RaidLootItemRule, ReserveRule } 
 import { useCharacterStore } from "@/components/characterStore";
 import { useAuth } from "@/context/AuthContext";
 import { useWoWZamingCss } from '@/hooks/useWoWZamingCss';
-import { GUILD_NAME } from '@/util/constants';
+import { displayGuildRoleName, reservationViolation } from './reservation-rules';
 import { createRosterMemberRoute } from '@/util/create-roster-member-route';
 import {
     faCartPlus,
@@ -29,22 +29,6 @@ import { toast } from "@/components/toast";
 const WOW_CLASSES = ['warrior', 'paladin', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid'] as const;
 const WOW_SPECS = ['tank', 'healer', 'dps', 'rdps'] as const;
 const ALLOWED_GUILD_ROLES = ['RAIDER', 'GUILD_MASTER', 'RAID_LEADER', 'COMRADE'] as const;
-
-const isRole = (currentUserRole: string, evalRole: string): boolean => {
-    if (!currentUserRole) return false;
-    const hierarchy = {
-        'GUILD_MASTER': 0,
-        'RAID_LEADER': 1,
-        'COMRADE': 2,
-        'RAIDER': 3,
-    };
-
-    return hierarchy[currentUserRole as keyof typeof hierarchy] <= hierarchy[evalRole as keyof typeof hierarchy];
-}
-
-const displayGuildRoleName = (role: string) => {
-    return role.split('_').map(x => x.toLocaleLowerCase()).map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-}
 
 const getSpecIcon = (spec: string) => {
     const size = 12
@@ -472,6 +456,7 @@ function ModalItemContent({
     toggleWishlist?: (itemId: number) => Promise<void>;
 }) {
     const { lootHistory, itemRules, isLoading: detailsLoading } = useItemDetails(item.id, resetId);
+    const { characterChanged, reservationCharacter } = useRaidItems()
     const [activeTab, setActiveTab] = useState<'history' | 'rules'>('rules');
     const selectedCharacter = useCharacterStore(state => state.selectedCharacter);
     const { user } = useAuth();
@@ -482,55 +467,11 @@ function ModalItemContent({
     const ruleViolation = useMemo(() => {
         if (!itemRules.length || !selectedCharacter) return null;
 
-        for (const rule of itemRules) {
-            const ruleType = rule.rule?.type;
-            const val = rule.value;
+        return reservationViolation(itemRules, { ...selectedCharacter, class: selectedCharacter.playable_class?.name },
+            user?.roles ?? [], reservedBy.filter(c => c.id === selectedCharacter.id).length)
+    }, [itemRules, selectedCharacter, reservedBy, user?.roles]);
 
-            if (ruleType === 'allowed_classes' && val?.allowed_classes?.length) {
-                const playerClass = selectedCharacter.playable_class?.name?.toLowerCase();
-                if (playerClass && !val.allowed_classes.includes(playerClass)) {
-                    return `Restricted to: ${val.allowed_classes.join(', ')}`;
-                }
-            }
-
-            if (ruleType === 'allowed_specs' && val?.allowed_specs?.length) {
-                const playerSpec = selectedCharacter.selectedRole?.toLowerCase();
-                if (playerSpec && !playerSpec.split('-').some(spec => val.allowed_specs.includes(spec))) {
-                    return `Restricted to: ${val.allowed_specs.join(', ')}`;
-                }
-            }
-
-            if (ruleType === 'guild_only') {
-                if (!selectedCharacter.guild?.name?.toLocaleLowerCase().includes(GUILD_NAME.toLocaleLowerCase())) {
-                    return 'Guild members only';
-                }
-            }
-
-            if (ruleType === 'max_reserves' && val?.max_reserves) {
-                const currentReserves = reservedBy.filter(
-                    c => c.id === selectedCharacter.id
-                ).length;
-                if (currentReserves >= val.max_reserves) {
-                    return `Max ${val.max_reserves} reserve(s) reached`;
-                }
-            }
-
-            if (ruleType === 'hard_reserve') {
-                return 'This item is hard reserved';
-            }
-
-            if (ruleType === 'allowed_guild_roles' && val?.allowed_guild_roles?.length) {
-                const playerGuildRole = user?.roles ? val.allowed_guild_roles.find((role: string) => user.roles.some(userRole => isRole(userRole, role))) : null;
-                if (!playerGuildRole) {
-                    return `Restricted to guild roles: ${val.allowed_guild_roles.map((role: string) => displayGuildRoleName(role)).join(', ')}`;
-                }
-            }
-        }
-
-        return null;
-    }, [itemRules, selectedCharacter, reservedBy]);
-
-    const isReserveBlocked = !!ruleViolation;
+    const isReserveBlocked = !characterChanged && !!ruleViolation;
 
     return (
         <div className={`flex flex-col gap-3 bg-wood border border-wood-100 rounded-lg overflow-hidden relative`}>
@@ -570,7 +511,7 @@ function ModalItemContent({
                     {/* Action buttons */}
                     <div className="flex items-center gap-2 justify-center relative">
                         {reserve && !item.isHardReserved && (
-                            <Tooltip content={ruleViolation ?? "Reserve this item"}>
+                            <Tooltip content={characterChanged ? 'Confirm character' : ruleViolation ?? `Reserve as ${reservationCharacter.name}`}>
                                 <div>
                                     <Button
                                         onPress={() => {
