@@ -274,14 +274,16 @@ export class WebEventsRepository {
             .sort((a, b) => b.latestDate.localeCompare(a.latestDate));
     }
 
-    public getClassDistribution(guildMembers: { character: { level: number; character_class?: { name?: string }; guild?: { name?: string } }; is_selected: boolean }[]): Record<string, number> {
+    public getClassDistribution(guildMembers: { character: { level: number; character_class?: { name?: string }; guild?: { name?: string } }; is_selected: boolean }[], realm: string = 'forever'): Record<string, number> {
         const classDistribution: Record<string, number> = {};
         for (const m of guildMembers) {
             if (!m.is_selected) continue;
             if (!m.character) continue;
-            const char = m.character as { character_class?: { name?: string }; guild?: { name?: string } } | null;
+            const char = m.character as { character_class?: { name?: string }; guild?: { name?: string }; realm?: { slug?: string } } | null;
             if (char?.guild?.name !== "Everlasting Vendetta") continue;
-            if (m.character?.level < 70) continue;
+            if (char?.realm?.slug !== 'forever') continue;
+            if (m.character?.level < 50) continue;
+
             const className = char?.character_class?.name;
             if (className) {
                 classDistribution[className] = (classDistribution[className] || 0) + 1;

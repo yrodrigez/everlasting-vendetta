@@ -145,7 +145,6 @@ export class BnetCallbackUseCase {
                 reason: 'success',
             };
         }
-        console.log('Storing session id for Battle.net callback', loginResponse);
         await this.dependencies.sessionStore.setRefreshToken(
             loginResponse.sessionId,
             loginResponse.expiresAt,

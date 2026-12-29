@@ -258,7 +258,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     const loggedInCharacter = loggedInUser.selectedCharacter
     const raid = resetData.data.raid
     const raidMinLevel = raid?.min_level
-    if (Number(raidMinLevel) > Number(loggedInCharacter?.level ?? 0)) {
+    if (Number(raidMinLevel) > Number(loggedInCharacter?.level ?? 0) && false) {
         return <SomethingWentWrong
             header="Character Level Too Low"
             body={

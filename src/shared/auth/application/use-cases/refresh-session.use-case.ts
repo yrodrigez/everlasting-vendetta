@@ -29,7 +29,6 @@ export class RefreshSessionUseCase {
         const refreshTokenEntry = this.dependencies.sessionStore.getRefreshToken();
 
         if (!refreshTokenEntry) {
-            console.log('No refresh token found in session store', refreshTokenEntry);
             throw new RefreshSessionError('No refresh token', 401);
         }
 
@@ -40,6 +39,9 @@ export class RefreshSessionUseCase {
                 sessionId: refreshTokenEntry.value,
             });
         } catch (error) {
+            if (!(error instanceof Error && 'status' in error && error.status === 401)) {
+                throw new RefreshSessionError('Refresh unavailable', 503, { cause: error });
+            }
             await this.dependencies.sessionStore.clear();
             throw new RefreshSessionError('Refresh failed', 401, { cause: error });
         }
