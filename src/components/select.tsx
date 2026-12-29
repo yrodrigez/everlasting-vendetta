@@ -1,4 +1,5 @@
-import { Select as HUISelect, type SelectProps } from "@heroui/react"
+'use client'
+import { Select as HUISelect, type SelectProps, SelectItem as HUISelectItem, type SelectItemProps } from "@heroui/react"
 
 export function Select<T extends object>({ children, classNames, ...props }: SelectProps<T>) {
     return (
@@ -17,3 +18,11 @@ export function Select<T extends object>({ children, classNames, ...props }: Sel
         </HUISelect>
     )
 }
+
+
+export function SelectItem<T extends object>(props: SelectItemProps<T>) {
+    return (
+        <HUISelectItem
+            {...props} />
+    )
+} 

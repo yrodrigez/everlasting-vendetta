@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { setAccessTokenGetter } from "@/lib/axios";
 import { setAccessTokenGetter as setAccessTokenApi } from "@/lib/api";
+import { registerSessionRefresh } from "@/lib/session-retry";
 import { useRouter } from "next/navigation";
 import { withRefreshMutex } from "../util/auth/refresh-mutex";
 import { clearAllCookies } from "@/util";
@@ -59,8 +60,10 @@ function jwtDecode(accessToken: string) {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children, hasRefreshCookie }: { children: ReactNode, hasRefreshCookie: boolean }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const currentToken = useRef<string | null>(null);
+  const canRefresh = useRef(hasRefreshCookie);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const refreshTimerRef = useRef<NodeJS.Timeout>(null);
@@ -68,20 +71,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const REFRESH_THRESHOLD = 500;
 
-  useEffect(() => {
-    setAccessTokenGetter(() => accessToken);
-    setAccessTokenApi(() => accessToken);
-  }, [accessToken]);
+  const applyToken = useCallback((token: string | null) => {
+    canRefresh.current = !!token;
+    currentToken.current = token;
+    setAccessToken(token);
+    if (!token) {
+      setUser(null);
+      return;
+    }
+    const decoded = jwtDecode(token);
+    setUser({
+      id: decoded.sub,
+      roles: decoded.custom_roles,
+      provider: decoded.provider,
+      permissions: decoded.permissions || [],
+      isTemporal: decoded.isTemporal,
+      isAdmin: decoded.isAdmin,
+      isBanned: decoded.isBanned
+    });
+  }, []);
 
-  const refreshToken = useCallback(async () => withRefreshMutex(async (): Promise<{ accessToken?: string, ok: boolean }> => {
+  const refreshToken = useCallback(async () => withRefreshMutex(async () => {
+    if (!canRefresh.current) return { ok: false };
     const res = await fetch('/api/v1/auth/refresh', {
       method: 'POST',
       credentials: 'include'
     });
 
+    if (!canRefresh.current) return { ok: false };
     if (!res.ok) {
       if (res.status === 401) {
-        return { ok: false };
+        applyToken(null);
+        return { ok: false, unauthorized: true };
       }
       console.error('Token refresh failed', (await res.text()) ?? 'N/A', res.status, res.statusText);
       return { ok: false };
@@ -100,22 +121,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { ok: false };
     }
 
-    setAccessToken(accessToken);
-
-    const decoded = jwtDecode(accessToken);
-
-    setUser({
-      id: decoded.sub,
-      roles: decoded.custom_roles,
-      provider: decoded.provider,
-      permissions: decoded.permissions || [],
-      isTemporal: decoded.isTemporal,
-      isAdmin: decoded.isAdmin,
-      isBanned: decoded.isBanned
-    });
-
+    applyToken(accessToken);
     return { ok: true, accessToken };
-  }), []);
+  }), [applyToken]);
+
+  useEffect(() => {
+    setAccessTokenGetter(() => currentToken.current);
+    setAccessTokenApi(() => currentToken.current);
+    return registerSessionRefresh(refreshToken);
+  }, [refreshToken]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -131,12 +145,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [accessToken]);
 
   useEffect(() => {
-    refreshToken().catch(() => {
-      setAccessToken(null);
-      setUser(null);
-    }).finally(() => {
+    if (!canRefresh.current) {
       setAuthReady(true);
-    });
+      return;
+    }
+    refreshToken().finally(() => setAuthReady(true));
   }, [refreshToken]);
 
   // Listen for auth success messages from OAuth popup windows
@@ -145,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event.origin !== window.location.origin) return;
 
       if (event.data?.type === 'AUTH_SUCCESS') {
+        canRefresh.current = true;
         refreshToken().catch((err) => {
           console.error('Failed to refresh token after login:', err);
         });
@@ -159,27 +173,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const bc = new BroadcastChannel('auth')
     const onMsg = (e: MessageEvent) => {
-      if (e.data?.type === 'refreshed') {
-        setAccessToken(e.data.accessToken)
-        const decoded = jwtDecode(e.data.accessToken)
-        setUser({
-          id: decoded.sub,
-          roles: decoded.custom_roles,
-          provider: decoded.provider,
-          permissions: decoded.permissions || [],
-          isTemporal: decoded.isTemporal,
-          isAdmin: decoded.isAdmin,
-          isBanned: decoded.isBanned
-        })
+      if (e.data?.type === 'refreshed' && e.data.accessToken) {
+        applyToken(e.data.accessToken);
       }
       if (e.data?.type === 'refresh-failed') {
-        setAccessToken(null);
-        setUser(null);
+        applyToken(null);
       }
     }
     bc.addEventListener('message', onMsg)
     return () => bc.removeEventListener('message', onMsg)
-  }, [refreshToken]);
+  }, [applyToken]);
 
 
 
@@ -198,11 +201,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearAllCookies();
       sessionStorage?.clear();
       localStorage?.clear();
-      setAccessToken(null);
-      setUser(null);
+      applyToken(null);
       router.refresh();
     }
-  }, [accessToken, router]);
+  }, [accessToken, router, applyToken]);
 
   const logoutAll = useCallback(async () => {
     try {
@@ -218,11 +220,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearAllCookies();
       sessionStorage?.clear();
       localStorage?.clear();
-      setAccessToken(null);
-      setUser(null);
+      applyToken(null);
       router.refresh();
     }
-  }, [accessToken, router]);
+  }, [accessToken, router, applyToken]);
 
   const login = useCallback((provider: 'bnet' | 'discord', redirectTo?: string) => {
     const currentPath = redirectTo || window.location.pathname;

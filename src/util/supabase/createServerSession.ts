@@ -1,7 +1,8 @@
 'use server'
 import { createAPIService, createServerApiClient, type StoredSelectedCharacter } from '@/lib/api'
 import { makeRefreshSessionUseCase } from '@/shared/auth/factories/make-refresh-session-use-case'
-import { GUILD_REALM_NAME, GUILD_REALM_SLUG } from '@/util/constants'
+import { GUILD_REALM_NAME, GUILD_REALM_SLUG, REFRESH_TOKEN_COOKIE_KEY } from '@/util/constants'
+import { cache } from 'react'
 import { type SupabaseClient, createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import 'server-only'
@@ -65,6 +66,7 @@ function normalizeSelectedCharacter(character: StoredSelectedCharacter | null): 
 
 async function getFreshAccessToken(): Promise<string | null> {
     const cookieStore = await cookies();
+    if (!cookieStore.get(REFRESH_TOKEN_COOKIE_KEY)?.value) return null;
     const mockedCookieStoreMethods = {
         get: (name: string) => {
             return cookieStore.get(name);
@@ -84,7 +86,7 @@ async function getFreshAccessToken(): Promise<string | null> {
     }
 }
 
-export default async function createServerSession(): Promise<{
+const resolveServerSession = cache(async function resolveServerSession(): Promise<{
     getSupabase: () => Promise<SupabaseClient>;
     auth: { getSession: () => Promise<UserProfile | undefined> }
     didSsrRefresh?: boolean
@@ -151,4 +153,8 @@ export default async function createServerSession(): Promise<{
 
 
     return { getSupabase, auth: { getSession }, accessToken: accessToken ?? undefined, apiService };
+});
+
+export default async function createServerSession() {
+    return resolveServerSession();
 }

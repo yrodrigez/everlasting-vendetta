@@ -1,4 +1,5 @@
 import axios, { type AxiosInstance } from 'axios';
+import { installSessionRetry } from './session-retry';
 import { FetchCharacterOutput } from '@/hooks/api/use-fetch-character';
 import { toCharacterSlug } from '@/util/character-name';
 
@@ -37,45 +38,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;
-
-      try {
-        const res = await fetch('/api/v1/auth/refresh', {
-          method: 'POST',
-          credentials: 'include'
-        });
-
-        if (!res.ok) {
-          throw new Error('Refresh failed');
-        }
-
-        const { accessToken: newAccessToken, redirectTo } = await res.json();
-
-        if (redirectTo) {
-          const currentPath = window.location.pathname;
-          const url = new URL(redirectTo, window.location.origin);
-          url.searchParams.set('redirectedFrom', currentPath);
-          window.location.href = url.toString();
-          return Promise.reject(new Error('Redirecting to refresh provider token'));
-        }
-
-        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-        return api(originalRequest);
-      } catch (refreshError) {
-        window.location.href = '/api/v1/oauth/bnet/auth';
-        return Promise.reject(refreshError);
-      }
-    }
-
-    return Promise.reject(error);
-  }
-);
+installSessionRetry(api, () => accessTokenGetter?.());
 
 export default api;
 type AvatarOutput = {
