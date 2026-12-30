@@ -40,7 +40,7 @@ async function fetchItems(supabase: SupabaseClient, resetId: string) {
             item: item.item.id,
             character: {
                 name: item.member.character.name,
-                className: item.member.character?.name ?? item.member.character.playable_class?.name
+                className: item.member.character.character_class?.name ?? item.member.character.playable_class?.name
             }
         }
     })
@@ -139,6 +139,8 @@ export function ExportToGargul({ isReservationsOpen, reservationsByItem, loading
                 return
             }
             const createStructure = () => {
+                // Gargul expects Unix timestamps in seconds; milliseconds crash its import preview since v9
+                const now = Math.floor(Date.now() / 1000)
                 return {
                     hardreserves: hrItems?.map((item) => {
                         return {
@@ -180,15 +182,17 @@ export function ExportToGargul({ isReservationsOpen, reservationsByItem, loading
                         note: string
                     }[]),
                     metadata: {
-                        createdAt: new Date().getTime(),
-                        updatedAt: new Date().getTime(),
-                        raidStartsAt: new Date().getTime() + 1000 * 60 * 60,
+                        createdAt: now,
+                        updatedAt: now,
+                        raidStartsAt: now + 60 * 60,
                         discordUrl: '',
                         lockedAt: null,
                         note: "",
                         hidden: !isReservationsOpen,
                         instances: decodeURIComponent(raidShortName ?? '').split(','),
                         id: generateID(6),
+                        // Without this Gargul makes up a softres.it link
+                        url: `${window.location.origin}/raid/${resetId}/soft-reserv`,
                     }
                 }
             }
@@ -198,7 +202,7 @@ export function ExportToGargul({ isReservationsOpen, reservationsByItem, loading
             const base64 = btoa(String.fromCharCode.apply(null, compressedData))
             setBase64(() => base64)
         })
-    }, [raidShortName, supabase, isReservationsOpen, reservationsByItem, loading, isOpen])
+    }, [raidShortName, supabase, isReservationsOpen, reservationsByItem, loading, isOpen, resetId])
 
 
     return (
